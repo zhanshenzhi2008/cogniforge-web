@@ -57,6 +57,9 @@
           </UBadge>
         </template>
         <template #actions>
+          <UButton size="sm" variant="ghost" :title="t('teams.edit')" @click="openEdit(team)">
+            {{ t('common.edit') }}
+          </UButton>
           <UButton size="sm" variant="ghost" :title="t('teams.editLimits')" @click="openLimits(team)">
             {{ t('teams.limits') }}
           </UButton>
@@ -141,6 +144,9 @@
               <td class="cf-muted">{{ team.description || '—' }}</td>
               <td>
                 <div class="team-list-actions">
+                  <UButton size="sm" variant="ghost" :title="t('teams.edit')" @click="openEdit(team)">
+                    {{ t('common.edit') }}
+                  </UButton>
                   <UButton size="sm" variant="ghost" :title="t('teams.editLimits')" @click="openLimits(team)">
                     {{ t('teams.limits') }}
                   </UButton>
@@ -242,6 +248,38 @@
           <div class="flex justify-end gap-2 pt-2">
             <UButton variant="ghost" @click="showCreate = false">{{ t('common.cancel') }}</UButton>
             <UButton color="primary" :loading="creating" @click="submitCreate">{{ t('common.create') }}</UButton>
+          </div>
+        </div>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="showEdit">
+      <template #content>
+        <div class="p-4 space-y-3 min-w-[320px]">
+          <h2 class="text-base font-semibold">{{ t('teams.edit') }} · {{ editEditing?.name }}</h2>
+          <UFormField :label="t('common.name')">
+            <UInput v-model="editForm.name" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('teams.mode')">
+            <USelect v-model="editForm.mode" :items="modeItems" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('teams.supervisor')">
+            <USelect v-model="editForm.supervisor_agent_id" :items="agentItems" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('teams.workerAgents')">
+            <USelect
+              v-model="editForm.member_agent_ids"
+              :items="agentItems"
+              multiple
+              class="w-full"
+            />
+          </UFormField>
+          <UFormField :label="t('common.description')">
+            <UTextarea v-model="editForm.description" :rows="2" class="w-full" />
+          </UFormField>
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton variant="ghost" @click="showEdit = false">{{ t('common.cancel') }}</UButton>
+            <UButton color="primary" :loading="editSaving" @click="saveEdit">{{ t('common.save') }}</UButton>
           </div>
         </div>
       </template>
@@ -393,6 +431,16 @@ const limitsForm = reactive({
   worker_retry_once: false,
   worker_auto_handoff: false,
   worker_fallback_agent_ids: [] as string[],
+})
+const showEdit = ref(false)
+const editSaving = ref(false)
+const editEditing = ref<AgentTeam | null>(null)
+const editForm = reactive({
+  name: '',
+  description: '',
+  mode: 'supervisor' as TeamMode,
+  supervisor_agent_id: '',
+  member_agent_ids: [] as string[],
 })
 
 type PreviewMsg = { role: string, content: string, agentId?: string, failed?: boolean }
@@ -575,6 +623,47 @@ function clampLimit(n: number, min: number, max: number, fallback: number) {
   const v = Number(n)
   if (!Number.isFinite(v)) return fallback
   return Math.min(max, Math.max(min, Math.floor(v)))
+}
+
+function openEdit(team: AgentTeam) {
+  editEditing.value = team
+  editForm.name = team.name || ''
+  editForm.description = team.description || ''
+  editForm.mode = (team.mode || 'supervisor') as TeamMode
+  editForm.supervisor_agent_id = team.supervisor_agent_id || ''
+  editForm.member_agent_ids = [...(team.member_agent_ids || [])]
+  showEdit.value = true
+}
+
+async function saveEdit() {
+  if (!editEditing.value) return
+  if (!editForm.name.trim()) {
+    toast.add({ title: t('common.nameRequired'), color: 'warning' })
+    return
+  }
+  editSaving.value = true
+  try {
+    const res = await update(editEditing.value.id, {
+      name: editForm.name.trim(),
+      description: editForm.description,
+      mode: editForm.mode,
+      supervisor_agent_id: editForm.supervisor_agent_id || '',
+      member_agent_ids: editForm.member_agent_ids,
+    })
+    if (res.error) {
+      toast.add({ title: res.error, color: 'error' })
+      return
+    }
+    if (res.data) {
+      const i = teams.value.findIndex(x => x.id === editEditing.value!.id)
+      if (i >= 0) teams.value[i] = res.data
+    }
+    toast.add({ title: t('teams.editSaved'), color: 'success' })
+    showEdit.value = false
+  }
+  finally {
+    editSaving.value = false
+  }
 }
 
 function openLimits(team: AgentTeam) {
