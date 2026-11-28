@@ -230,9 +230,11 @@
             :label="t('teams.workerHandoff')"
           />
           <p class="text-xs opacity-65">{{ t('teams.workerHandoffHint') }}</p>
-          <UFormField :label="t('teams.workerFallbackIds')">
-            <UInput
+          <UFormField v-if="form.worker_auto_handoff" :label="t('teams.workerFallbackIds')">
+            <USelect
               v-model="form.worker_fallback_agent_ids"
+              :items="createFallbackItems"
+              multiple
               class="w-full"
               :placeholder="t('teams.workerFallbackIdsPh')"
             />
@@ -267,9 +269,11 @@
             :label="t('teams.workerHandoff')"
           />
           <p class="text-xs opacity-65">{{ t('teams.workerHandoffHint') }}</p>
-          <UFormField :label="t('teams.workerFallbackIds')">
-            <UInput
+          <UFormField v-if="limitsForm.worker_auto_handoff" :label="t('teams.workerFallbackIds')">
+            <USelect
               v-model="limitsForm.worker_fallback_agent_ids"
+              :items="limitsFallbackItems"
+              multiple
               class="w-full"
               :placeholder="t('teams.workerFallbackIdsPh')"
             />
@@ -373,7 +377,7 @@ const limitsForm = reactive({
   max_steps: 40,
   worker_retry_once: false,
   worker_auto_handoff: false,
-  worker_fallback_agent_ids: '',
+  worker_fallback_agent_ids: [] as string[],
 })
 
 type PreviewMsg = { role: string, content: string, agentId?: string, failed?: boolean }
@@ -430,7 +434,7 @@ const form = reactive({
   max_steps: 40,
   worker_retry_once: false,
   worker_auto_handoff: false,
-  worker_fallback_agent_ids: '',
+  worker_fallback_agent_ids: [] as string[],
 })
 
 const modeItems = computed(() => [
@@ -442,6 +446,18 @@ const modeItems = computed(() => [
 const agentItems = computed(() =>
   agents.value.map(a => ({ label: a.name, value: a.id })),
 )
+
+/** 新建：备用工人仅可选已选工人成员 */
+const createFallbackItems = computed(() => {
+  const allowed = new Set(form.member_agent_ids || [])
+  return agentItems.value.filter(a => allowed.has(a.value))
+})
+
+/** 限额：备用工人仅可选该小队成员 */
+const limitsFallbackItems = computed(() => {
+  const allowed = new Set(limitsEditing.value?.member_agent_ids || [])
+  return agentItems.value.filter(a => allowed.has(a.value))
+})
 
 function modeLabel(mode: string) {
   if (mode === 'pipeline') return t('teams.modePipeline')
@@ -467,18 +483,15 @@ function isWorkerAutoHandoff(team: AgentTeam) {
   return isConfigTruthy(team.config?.worker_auto_handoff)
 }
 
-function fallbackIdsText(team: AgentTeam): string {
+function fallbackIdsList(team: AgentTeam): string[] {
   const v = team.config?.worker_fallback_agent_ids
-  if (Array.isArray(v)) return v.map(String).filter(Boolean).join(', ')
-  if (typeof v === 'string') return v
-  return ''
-}
-
-function parseFallbackIds(text: string): string[] {
-  return text
-    .split(/[,，\s]+/)
-    .map(s => s.trim())
-    .filter(Boolean)
+  const members = new Set(team.member_agent_ids || [])
+  let raw: string[] = []
+  if (Array.isArray(v)) raw = v.map(String).map(s => s.trim()).filter(Boolean)
+  else if (typeof v === 'string') {
+    raw = v.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean)
+  }
+  return raw.filter(id => members.has(id))
 }
 
 function memberMeta(team: AgentTeam) {
@@ -506,7 +519,7 @@ function openLimits(team: AgentTeam) {
   limitsForm.max_steps = configInt(team, 'max_steps', 40)
   limitsForm.worker_retry_once = isWorkerRetry(team)
   limitsForm.worker_auto_handoff = isWorkerAutoHandoff(team)
-  limitsForm.worker_fallback_agent_ids = fallbackIdsText(team)
+  limitsForm.worker_fallback_agent_ids = fallbackIdsList(team)
   showLimits.value = true
 }
 
@@ -514,6 +527,8 @@ async function saveLimits() {
   if (!limitsEditing.value) return
   const depth = clampLimit(limitsForm.max_depth, 1, 32, 8)
   const steps = clampLimit(limitsForm.max_steps, 1, 200, 40)
+  const members = new Set(limitsEditing.value.member_agent_ids || [])
+  const fallbacks = (limitsForm.worker_fallback_agent_ids || []).filter(id => members.has(id))
   limitsSaving.value = true
   try {
     const res = await update(limitsEditing.value.id, {
@@ -523,7 +538,7 @@ async function saveLimits() {
         max_steps: steps,
         worker_retry_once: limitsForm.worker_retry_once,
         worker_auto_handoff: limitsForm.worker_auto_handoff,
-        worker_fallback_agent_ids: parseFallbackIds(limitsForm.worker_fallback_agent_ids),
+        worker_fallback_agent_ids: fallbacks,
       },
     })
     if (res.error) {
@@ -573,7 +588,8 @@ async function submitCreate() {
         max_steps: clampLimit(form.max_steps, 1, 200, 40),
         worker_retry_once: form.worker_retry_once,
         worker_auto_handoff: form.worker_auto_handoff,
-        worker_fallback_agent_ids: parseFallbackIds(form.worker_fallback_agent_ids),
+        worker_fallback_agent_ids: (form.worker_fallback_agent_ids || [])
+          .filter(id => (form.member_agent_ids || []).includes(id)),
       },
     })
     if (res.error) {
@@ -589,7 +605,7 @@ async function submitCreate() {
     form.max_steps = 40
     form.worker_retry_once = false
     form.worker_auto_handoff = false
-    form.worker_fallback_agent_ids = ''
+    form.worker_fallback_agent_ids = []
     await fetchAll()
   }
   finally {
