@@ -55,6 +55,8 @@ export interface TeamRunState {
   active_agent_id: string
   goal?: string
   step_count?: number
+  max_depth?: number
+  max_steps?: number
   handoff_history?: unknown[]
   delegate_history?: TeamDelegateRecord[]
   scratchpad?: Record<string, unknown>

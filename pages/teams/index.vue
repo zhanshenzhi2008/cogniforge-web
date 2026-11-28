@@ -295,8 +295,20 @@
               {{ t('teams.newChat') }}
             </UButton>
           </div>
+          <UFormField :label="t('teams.previewGoal')">
+            <UInput
+              v-model="previewGoal"
+              class="w-full"
+              :placeholder="t('teams.previewGoalPh')"
+              :disabled="previewBusy"
+            />
+          </UFormField>
           <p v-if="lastRunState?.active_agent_id" class="text-xs opacity-80">
             {{ t('teams.activeAgent', { id: agentLabel(lastRunState.active_agent_id) }) }}
+            <template v-if="previewUsageText"> · {{ previewUsageText }}</template>
+          </p>
+          <p v-else-if="previewUsageText" class="text-xs opacity-80">
+            {{ previewUsageText }}
           </p>
           <p v-if="lastHandoffHint" class="text-xs text-sky-600 dark:text-sky-400">
             {{ lastHandoffHint }}
@@ -400,7 +412,22 @@ const previewConversationId = ref('')
 const lastRunState = ref<TeamRunState | null>(null)
 const lastFailHint = ref('')
 const lastHandoffHint = ref('')
+const previewGoal = ref('')
 const deleteVisible = ref(false)
+
+const previewUsageText = computed(() => {
+  const rs = lastRunState.value
+  if (!rs) return ''
+  const steps = typeof rs.step_count === 'number' ? rs.step_count : 0
+  const maxSteps = typeof rs.max_steps === 'number' && rs.max_steps > 0
+    ? rs.max_steps
+    : configInt(previewing.value || { config: {} } as AgentTeam, 'max_steps', 40)
+  const depth = (rs.delegate_history?.length || 0) + (rs.handoff_history?.length || 0)
+  const maxDepth = typeof rs.max_depth === 'number' && rs.max_depth > 0
+    ? rs.max_depth
+    : configInt(previewing.value || { config: {} } as AgentTeam, 'max_depth', 8)
+  return t('teams.previewUsage', { steps, maxSteps, depth, maxDepth })
+})
 const deletingLoading = ref(false)
 const deleting = ref<AgentTeam | null>(null)
 const regenVisible = ref(false)
@@ -655,6 +682,7 @@ function resetPreviewLocal() {
   lastRunState.value = null
   lastFailHint.value = ''
   lastHandoffHint.value = ''
+  previewGoal.value = ''
   previewConversationId.value = ''
   previewInput.value = ''
 }
@@ -696,9 +724,11 @@ async function sendPreview() {
   previewInput.value = ''
   previewBusy.value = true
   try {
+    const goal = previewGoal.value.trim() || lastRunState.value?.goal || undefined
     const res = await chat(previewing.value.id, {
       messages: previewMsgs.value.map(m => ({ role: m.role, content: m.content })),
       stream: false,
+      goal,
       run_state: lastRunState.value || undefined,
       conversation_id: previewConversationId.value || undefined,
     })
@@ -708,6 +738,9 @@ async function sendPreview() {
       return
     }
     lastRunState.value = res.data?.run_state || null
+    if (lastRunState.value?.goal && !previewGoal.value.trim()) {
+      previewGoal.value = lastRunState.value.goal
+    }
     lastFailHint.value = failHintFromRunState(lastRunState.value)
     lastHandoffHint.value = handoffHintFromRunState(lastRunState.value)
     if (res.data?.conversation_id) {
