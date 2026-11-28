@@ -63,6 +63,15 @@
           <UButton size="sm" variant="ghost" :title="t('teams.editLimits')" @click="openLimits(team)">
             {{ t('teams.limits') }}
           </UButton>
+          <UButton
+            size="sm"
+            variant="ghost"
+            :title="t('teams.clone')"
+            :loading="cloningId === team.id"
+            @click="cloneTeam(team)"
+          >
+            {{ t('common.copy') }}
+          </UButton>
           <UButton size="sm" variant="soft" @click="openPreview(team)">
             {{ t('teams.preview') }}
           </UButton>
@@ -149,6 +158,15 @@
                   </UButton>
                   <UButton size="sm" variant="ghost" :title="t('teams.editLimits')" @click="openLimits(team)">
                     {{ t('teams.limits') }}
+                  </UButton>
+                  <UButton
+                    size="sm"
+                    variant="ghost"
+                    :title="t('teams.clone')"
+                    :loading="cloningId === team.id"
+                    @click="cloneTeam(team)"
+                  >
+                    {{ t('common.copy') }}
                   </UButton>
                   <UButton size="sm" variant="soft" @click="openPreview(team)">
                     {{ t('teams.preview') }}
@@ -421,6 +439,7 @@ const { list: listAgents } = useAgents()
 const { list: listConversations, get: getConversation } = useConversations()
 const expandingId = ref('')
 const expandingParallelId = ref('')
+const cloningId = ref('')
 const viewMode = ref<ViewMode>('card')
 const showLimits = ref(false)
 const limitsSaving = ref(false)
@@ -641,6 +660,11 @@ async function saveEdit() {
     toast.add({ title: t('common.nameRequired'), color: 'warning' })
     return
   }
+  const members = editForm.member_agent_ids || []
+  const memberSet = new Set(members)
+  const prevCfg = { ...(editEditing.value.config || {}) }
+  const prevFallback = fallbackIdsList(editEditing.value)
+  const nextFallback = prevFallback.filter(id => memberSet.has(id))
   editSaving.value = true
   try {
     const res = await update(editEditing.value.id, {
@@ -648,7 +672,11 @@ async function saveEdit() {
       description: editForm.description,
       mode: editForm.mode,
       supervisor_agent_id: editForm.supervisor_agent_id || '',
-      member_agent_ids: editForm.member_agent_ids,
+      member_agent_ids: members,
+      config: {
+        ...prevCfg,
+        worker_fallback_agent_ids: nextFallback,
+      },
     })
     if (res.error) {
       toast.add({ title: res.error, color: 'error' })
@@ -663,6 +691,35 @@ async function saveEdit() {
   }
   finally {
     editSaving.value = false
+  }
+}
+
+async function cloneTeam(team: AgentTeam) {
+  cloningId.value = team.id
+  try {
+    const cfg = { ...(team.config || {}) }
+    // 复制不带已绑定流水线，避免两支小队共用一张图
+    const res = await create({
+      name: t('teams.cloneName', { name: team.name }),
+      description: team.description || '',
+      mode: team.mode || 'supervisor',
+      supervisor_agent_id: team.supervisor_agent_id || undefined,
+      member_agent_ids: [...(team.member_agent_ids || [])],
+      config: cfg,
+      status: team.status || 'active',
+    })
+    if (res.error) {
+      toast.add({ title: res.error, color: 'error' })
+      return
+    }
+    toast.add({
+      title: t('teams.cloneOk', { name: res.data?.name || '' }),
+      color: 'success',
+    })
+    await fetchAll()
+  }
+  finally {
+    cloningId.value = ''
   }
 }
 
