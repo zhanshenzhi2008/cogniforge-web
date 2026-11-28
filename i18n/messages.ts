@@ -1669,6 +1669,15 @@ export const M = {
     'zh-CN': '如 处理工单 {{ticket_id}}…；留空接上游 last_agent_content',
     'en-US': 'e.g. Handle ticket {{ticket_id}}…; empty = upstream last_agent_content',
   },
+  'editor.teamGoal': { 'zh-CN': '总目标（可选）', 'en-US': 'Goal (optional)' },
+  'editor.teamGoalPh': {
+    'zh-CN': '如 汇总 {{topic}} 调研结论；支持 {{变量}}',
+    'en-US': 'e.g. Summarize research on {{topic}}; supports {{vars}}',
+  },
+  'editor.teamGoalHint': {
+    'zh-CN': '委派工人时带上；有值则写出 {{last_team_goal}}',
+    'en-US': 'Passed to workers; when set, writes {{last_team_goal}}',
+  },
   'editor.agentPick': { 'zh-CN': '绑定智能体', 'en-US': 'Agent' },
   'editor.agentPickPh': { 'zh-CN': '选择智能体', 'en-US': 'Select an agent' },
   'editor.agentPickEmpty': { 'zh-CN': '暂无智能体', 'en-US': 'No agents yet' },

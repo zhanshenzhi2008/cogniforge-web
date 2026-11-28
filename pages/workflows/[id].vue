@@ -619,6 +619,15 @@
             <p class="field__hint">{{ t('editor.llmPromptHint') }}</p>
             <p class="field__hint">{{ t('editor.agentContentResultVarsHint') }}</p>
           </div>
+          <div v-if="selectedNode.type === 'team'" class="field">
+            <label class="field__label">{{ t('editor.teamGoal') }}</label>
+            <UInput
+              v-model="nodeConfig.teamGoal"
+              class="w-full"
+              :placeholder="t('editor.teamGoalPh')"
+            />
+            <p class="field__hint">{{ t('editor.teamGoalHint') }}</p>
+          </div>
 
           <template v-if="selectedNode.type === 'subflow'">
             <div class="field">
@@ -1800,6 +1809,7 @@ const nodeConfig = reactive({
   llmTemperature: '' as string | number,
   llmMaxTokens: '' as string | number,
   teamId: '',
+  teamGoal: '',
   agentId: '',
   knowledgeBaseId: '',
   description: '',
@@ -2358,6 +2368,8 @@ const loadWorkflow = async () => {
               ? {
                   teamId: n.data?.teamId || n.config?.team_id || '',
                   prompt: n.data?.prompt || n.config?.task || n.config?.prompt || '',
+                  teamGoal: n.data?.teamGoal || n.data?.goal || n.config?.goal || '',
+                  goal: n.data?.teamGoal || n.data?.goal || n.config?.goal || '',
                 }
               : {}),
             ...(n.type === 'subflow'
@@ -2938,6 +2950,7 @@ const handleNodeClick = (event: any) => {
     return typeof raw === 'string' ? raw : String(raw)
   })()
   nodeConfig.teamId = event.node.data?.teamId || event.node.data?.team_id || ''
+  nodeConfig.teamGoal = event.node.data?.teamGoal || event.node.data?.goal || ''
   nodeConfig.agentId = event.node.data?.agentId || event.node.data?.agent_id || ''
   if (event.node?.type === 'llm') {
     void refreshModelOptions()
@@ -3151,6 +3164,8 @@ const saveNodeConfig = () => {
       variables: nodeConfig.variables,
       variable: nodeConfig.variable,
       teamId: nodeConfig.teamId,
+      teamGoal: nodeConfig.teamGoal,
+      goal: nodeConfig.teamGoal,
       agentId: nodeConfig.agentId,
       knowledgeBaseId: nodeConfig.knowledgeBaseId,
       subflowWorkflowId: nodeConfig.subflowWorkflowId,
@@ -3191,6 +3206,8 @@ const saveNodeConfig = () => {
           })()
         : {}),
       teamId: nodeConfig.teamId,
+      teamGoal: nodeConfig.teamGoal,
+      goal: nodeConfig.teamGoal,
       agentId: nodeConfig.agentId,
       knowledgeBaseId: nodeConfig.knowledgeBaseId,
       bindCaption: resolveBindCaption(String(selectedNode.value.type || ''), nextBindData),
@@ -3855,6 +3872,7 @@ const handleSave = async () => {
                 team_id: n.data?.teamId || '',
                 task: n.data?.prompt || '',
                 prompt: n.data?.prompt || '',
+                goal: n.data?.teamGoal || n.data?.goal || '',
               }
             : n.type === 'agent'
               ? {
