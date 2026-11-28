@@ -399,6 +399,8 @@ export const M = {
   'teams.workerHandoff': { 'zh-CN': '工人失败自动换人', 'en-US': 'Auto handoff on worker failure' },
   'teams.workerHandoffHint': { 'zh-CN': '重试仍失败后，按备用名单依次换人；都失败再回传主管（默认关）', 'en-US': 'After retry fails, try fallback agents in order; then return to supervisor (off by default)' },
   'teams.workerHandoffBadge': { 'zh-CN': '自动换人', 'en-US': 'Auto handoff' },
+  'teams.workerHandoffDone': { 'zh-CN': '已自动换人：{from} → {to}', 'en-US': 'Auto handoff: {from} → {to}' },
+  'teams.workerHandoffToast': { 'zh-CN': '工人失败已自动换人', 'en-US': 'Worker failed; auto handoff used' },
   'teams.workerFallbackIds': { 'zh-CN': '备用工人', 'en-US': 'Fallback workers' },
   'teams.workerFallbackIdsPh': { 'zh-CN': '从工人成员中多选，按顺序换人', 'en-US': 'Pick team workers in handoff order' },
   'teams.maxDepth': { 'zh-CN': '委派/交接深度', 'en-US': 'Delegate/handoff depth' },

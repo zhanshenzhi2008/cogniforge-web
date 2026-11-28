@@ -296,7 +296,10 @@
             </UButton>
           </div>
           <p v-if="lastRunState?.active_agent_id" class="text-xs opacity-80">
-            {{ t('teams.activeAgent', { id: lastRunState.active_agent_id }) }}
+            {{ t('teams.activeAgent', { id: agentLabel(lastRunState.active_agent_id) }) }}
+          </p>
+          <p v-if="lastHandoffHint" class="text-xs text-sky-600 dark:text-sky-400">
+            {{ lastHandoffHint }}
           </p>
           <p v-if="lastFailHint" class="text-xs text-amber-600 dark:text-amber-400">
             {{ lastFailHint }}
@@ -396,6 +399,7 @@ const previewMsgs = ref<PreviewMsg[]>([])
 const previewConversationId = ref('')
 const lastRunState = ref<TeamRunState | null>(null)
 const lastFailHint = ref('')
+const lastHandoffHint = ref('')
 const deleteVisible = ref(false)
 const deletingLoading = ref(false)
 const deleting = ref<AgentTeam | null>(null)
@@ -410,6 +414,11 @@ const regenConfirmMessage = computed(() => {
     : t('teams.regenPipelineConfirm', { name })
 })
 
+function agentLabel(id?: string) {
+  if (!id) return ''
+  return agents.value.find(a => a.id === id)?.name || id
+}
+
 function failHintFromRunState(rs: TeamRunState | null | undefined): string {
   if (!rs) return ''
   const hist = rs.delegate_history || []
@@ -420,6 +429,34 @@ function failHintFromRunState(rs: TeamRunState | null | undefined): string {
   const pad = rs.scratchpad || {}
   for (const [k, v] of Object.entries(pad)) {
     if (k.startsWith('last_delegate_error_') && typeof v === 'string' && v) return v
+  }
+  return ''
+}
+
+/** 最近一次自动换人成功提示（result_summary 前缀或 scratchpad） */
+function handoffHintFromRunState(rs: TeamRunState | null | undefined): string {
+  if (!rs) return ''
+  const hist = rs.delegate_history || []
+  for (let i = hist.length - 1; i >= 0; i--) {
+    const s = hist[i]?.result_summary || ''
+    const m = s.match(/^\[自动换人→([^\]]+)\]/)
+    if (m) {
+      const toId = m[1]
+      const fromId = String(rs.scratchpad?.[`last_delegate_fallback_from_${toId}`] || '')
+      return t('teams.workerHandoffDone', {
+        from: agentLabel(fromId) || fromId || '—',
+        to: agentLabel(toId) || toId,
+      })
+    }
+  }
+  const pad = rs.scratchpad || {}
+  for (const [k, v] of Object.entries(pad)) {
+    if (!k.startsWith('last_delegate_fallback_from_') || typeof v !== 'string' || !v) continue
+    const toId = k.slice('last_delegate_fallback_from_'.length)
+    return t('teams.workerHandoffDone', {
+      from: agentLabel(v) || v,
+      to: agentLabel(toId) || toId,
+    })
   }
   return ''
 }
@@ -617,6 +654,7 @@ function resetPreviewLocal() {
   previewMsgs.value = []
   lastRunState.value = null
   lastFailHint.value = ''
+  lastHandoffHint.value = ''
   previewConversationId.value = ''
   previewInput.value = ''
 }
@@ -671,6 +709,7 @@ async function sendPreview() {
     }
     lastRunState.value = res.data?.run_state || null
     lastFailHint.value = failHintFromRunState(lastRunState.value)
+    lastHandoffHint.value = handoffHintFromRunState(lastRunState.value)
     if (res.data?.conversation_id) {
       previewConversationId.value = res.data.conversation_id
     }
@@ -680,11 +719,14 @@ async function sendPreview() {
     previewMsgs.value.push({
       role: 'assistant',
       content: reply || '—',
-      agentId: active,
+      agentId: active ? agentLabel(active) : active,
       failed: !!lastFailHint.value && (reply || '').includes('工人执行失败'),
     })
     if (lastFailHint.value) {
       toast.add({ title: t('teams.workerFailToast'), description: lastFailHint.value, color: 'warning' })
+    }
+    else if (lastHandoffHint.value) {
+      toast.add({ title: t('teams.workerHandoffToast'), description: lastHandoffHint.value, color: 'info' })
     }
   }
   finally {
