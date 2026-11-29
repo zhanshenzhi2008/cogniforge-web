@@ -73,6 +73,20 @@
       </div>
       <div class="header-actions">
         <CfButton
+          tone="icon"
+          icon="i-lucide-undo-2"
+          :tip="t('editor.undoTip')"
+          :disabled="isSmokeTest || !canUndo"
+          @click="handleUndo"
+        />
+        <CfButton
+          tone="icon"
+          icon="i-lucide-redo-2"
+          :tip="t('editor.redoTip')"
+          :disabled="isSmokeTest || !canRedo"
+          @click="handleRedo"
+        />
+        <CfButton
           tone="secondary"
           icon="i-lucide-pencil"
           :disabled="isSmokeTest"
@@ -1541,6 +1555,7 @@ import { useRoute } from 'vue-router'
 import { useWorkflows, type WorkflowDefinition, type WorkflowVersionSnap, type WorkflowSchedule } from '@/composables/useWorkflows'
 import { useKnowledgeBases, type KnowledgeBase } from '@/composables/useKnowledgeBases'
 import { useProviders, hasCap, rerankModelLabel } from '@/composables/useProviders'
+import { useWorkflowCanvasHistory } from '@/composables/useWorkflowCanvasHistory'
 
 /** Same as the list page smoke button: skip the API, only verify the dynamic route + Vue Flow. */
 const CANVAS_SMOKE_ID = '__canvas_smoke__'
@@ -1803,6 +1818,60 @@ const workflowBasicInfo = reactive({
 
 const nodes = ref<any[]>([])
 const edges = ref<any[]>([])
+
+const {
+  canUndo,
+  canRedo,
+  checkpoint: checkpointGraph,
+  checkpointDragStart,
+  endDrag,
+  clear: clearGraphHistory,
+  undo: undoGraph,
+  redo: redoGraph,
+} = useWorkflowCanvasHistory({
+  getSnapshot: () => ({
+    nodes: nodes.value,
+    edges: edges.value,
+  }),
+  applySnapshot: (snap) => {
+    nodes.value = (snap.nodes as any[]) || []
+    edges.value = ((snap.edges as any[]) || []).map(e => withEdgeArrow(e))
+    if (selectedNode.value && !nodes.value.some(n => n.id === selectedNode.value.id)) {
+      selectedNode.value = null
+      configDrawer.value = false
+    }
+  },
+})
+
+function handleUndo() {
+  if (!undoGraph()) return
+  toast.add({ title: t('editor.undoOk'), color: 'neutral' })
+}
+
+function handleRedo() {
+  if (!redoGraph()) return
+  toast.add({ title: t('editor.redoOk'), color: 'neutral' })
+}
+
+function onCanvasKeydown(e: KeyboardEvent) {
+  if (isSmokeTest.value) return
+  const target = e.target as HTMLElement | null
+  const tag = target?.tagName?.toLowerCase()
+  if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return
+  const mod = e.metaKey || e.ctrlKey
+  if (!mod) return
+  const key = e.key.toLowerCase()
+  if (key === 'z' && !e.shiftKey) {
+    e.preventDefault()
+    handleUndo()
+  } else if (key === 'z' && e.shiftKey) {
+    e.preventDefault()
+    handleRedo()
+  } else if (key === 'y') {
+    e.preventDefault()
+    handleRedo()
+  }
+}
 
 const nodeConfig = reactive({
   name: '',
@@ -2509,6 +2578,7 @@ const loadWorkflow = async () => {
   }
   await nextTick()
   markEditorClean()
+  clearGraphHistory()
 }
 
 watch(workflowId, async (newId, oldId) => {
@@ -2584,17 +2654,23 @@ const handleSaveBasic = async () => {
 }
 
 const handleNodesChange = (changes: any[]) => {
-  changes.forEach(change => {
-    if (change.type === 'position' && change.position) {
-      const node = nodes.value.find(n => n.id === change.id)
-      if (node) {
-        node.position = change.position
-      }
+  for (const change of changes) {
+    if (change.type !== 'position' || !change.position) continue
+    if (change.dragging === true) {
+      checkpointDragStart()
+    } else if (change.dragging === false) {
+      endDrag()
     }
-  })
+    const node = nodes.value.find(n => n.id === change.id)
+    if (node) {
+      node.position = change.position
+    }
+  }
 }
 
 const handleEdgesChange = (changes: any[]) => {
+  const removing = changes.some(c => c.type === 'remove')
+  if (removing) checkpointGraph()
   for (const change of changes) {
     if (change.type === 'remove') {
       edges.value = edges.value.filter(e => e.id !== change.id)
@@ -2624,6 +2700,7 @@ const handleConnect = (params: any) => {
     && (e.targetHandle || undefined) === targetHandle,
   )
   if (dup) return
+  checkpointGraph()
   edges.value.push(withEdgeArrow({
     id: `e${params.source}-${params.target}-${sourceHandle || 's'}-${targetHandle || 't'}-${Date.now()}`,
     source: params.source,
@@ -2636,6 +2713,7 @@ const handleConnect = (params: any) => {
 /** 整理布局：按连线自动排成从左到右的整齐流水线 */
 function tidyLayout() {
   if (!nodes.value.length) return
+  checkpointGraph()
   nodes.value = layoutWorkflowNodes(nodes.value, edges.value)
   toast.add({ title: t('editor.tidyLayoutOk'), color: 'success' })
   nextTick(() => {
@@ -2689,6 +2767,7 @@ const addNode = (type: string) => {
     position: { x: Math.random() * 300 + 50, y: Math.random() * 200 + 50 },
     data,
   }
+  checkpointGraph()
   nodes.value.push(newNode)
 }
 
@@ -3092,6 +3171,7 @@ const handlePaneClick = () => {
 
 const saveNodeConfig = () => {
   if (!selectedNode.value) return
+  checkpointGraph()
 
   const node = nodes.value.find(n => n.id === selectedNode.value.id)
   if (node) {
@@ -3419,6 +3499,7 @@ const saveNodeConfig = () => {
 
 const handleDeleteNode = () => {
   if (!selectedNode.value) return
+  checkpointGraph()
   nodes.value = nodes.value.filter(n => n.id !== selectedNode.value.id)
   edges.value = edges.value.filter(e => e.source !== selectedNode.value.id && e.target !== selectedNode.value.id)
   selectedNode.value = null
@@ -3636,6 +3717,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onIssueMenuPointerDown, true)
   document.removeEventListener('keydown', onIssueMenuKeydown, true)
   window.removeEventListener('beforeunload', onBrowserBeforeUnload)
+  window.removeEventListener('keydown', onCanvasKeydown)
 })
 
 /** 顶栏芯片：打开第一个未绑定节点的配置侧栏 */
@@ -4791,6 +4873,7 @@ const selectHistoryExecution = async (executionId: string) => {
 
 onMounted(() => {
   window.addEventListener('beforeunload', onBrowserBeforeUnload)
+  window.addEventListener('keydown', onCanvasKeydown)
   void refreshModelOptions()
   void refreshTeamOptions()
   void refreshAgentOptions()
@@ -4811,6 +4894,7 @@ onMounted(() => {
     }
   })
 })
+
 </script>
 
 <style scoped>
