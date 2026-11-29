@@ -12,6 +12,7 @@
     :nodes-draggable="true"
     :elements-selectable="true"
     :edges-updatable="true"
+    :delete-key-code="['Backspace', 'Delete']"
     :connect-on-click="false"
     :is-valid-connection="isValidConnection"
     :default-marker-color="'#4f46e5'"

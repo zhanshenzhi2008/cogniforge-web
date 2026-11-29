@@ -183,6 +183,13 @@
                     </div>
                     <CfButton
                       tone="icon"
+                      icon="i-lucide-download"
+                      :tip="t('kb.download')"
+                      :loading="previewDownloading"
+                      @click="downloadPreviewDoc"
+                    />
+                    <CfButton
+                      tone="icon"
                       :icon="previewMaximized ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'"
                       :tip="previewMaximized ? t('common.restore') : t('common.maximize')"
                       @click="previewMaximized = !previewMaximized"
@@ -262,6 +269,14 @@
                 <div v-else-if="!previewDoc.previewable" class="preview-empty">
                   <UIcon name="i-lucide-eye-off" class="size-7 opacity-50" />
                   <p>{{ previewDoc.preview_note || t('kb.previewUnsupported') }}</p>
+                  <CfButton
+                    tone="secondary"
+                    icon="i-lucide-download"
+                    :loading="previewDownloading"
+                    @click="downloadPreviewDoc"
+                  >
+                    {{ t('kb.download') }}
+                  </CfButton>
                 </div>
                 <template v-else-if="previewMode === 'edit' && previewDoc.editable">
                   <textarea
@@ -611,6 +626,33 @@
                       <p class="search-mode-card__desc">{{ t('kb.visibilityNote') }}</p>
                     </div>
                   </label>
+                </div>
+              </section>
+
+              <section class="settings-section" :inert="!isKBOwner || undefined">
+                <h3 class="settings-section__title">{{ t('kb.settingsValidity') }}</h3>
+                <p class="settings-section__desc">{{ t('kb.settingsValidityDesc') }}</p>
+                <div class="preview-validity">
+                  <div class="field field--compact">
+                    <label class="field__label">{{ t('kb.effectiveAt') }}</label>
+                    <UInput
+                      v-model="settingsForm.effective_local"
+                      type="datetime-local"
+                      size="sm"
+                      class="w-full"
+                      :disabled="!isKBOwner || settingsSaving"
+                    />
+                  </div>
+                  <div class="field field--compact">
+                    <label class="field__label">{{ t('kb.expireAt') }}</label>
+                    <UInput
+                      v-model="settingsForm.expire_local"
+                      type="datetime-local"
+                      size="sm"
+                      class="w-full"
+                      :disabled="!isKBOwner || settingsSaving"
+                    />
+                  </div>
                 </div>
               </section>
 
@@ -1294,6 +1336,7 @@ const {
   updateKB,
   listDocs,
   getDoc,
+  downloadDoc,
   updateDocContent,
   updateDocLifecycle,
   uploadDoc,
@@ -1491,6 +1534,7 @@ async function savePreviewValidity() {
   }
 }
 const previewLoading = ref(false)
+const previewDownloading = ref(false)
 const previewMode = ref<'preview' | 'edit'>('preview')
 const previewEditContent = ref('')
 const previewSaving = ref(false)
@@ -1615,6 +1659,22 @@ async function doOpenDocPreview(doc: Document) {
   syncValidityFromDoc(res.data)
 }
 
+async function downloadPreviewDoc() {
+  if (!selectedKB.value || !previewDoc.value || previewDownloading.value) return
+  previewDownloading.value = true
+  try {
+    const name = previewDoc.value.file_name || previewDoc.value.name
+    const res = await downloadDoc(selectedKB.value.id, previewDoc.value.id, name)
+    if (res.error) {
+      toast.add({ title: res.error || t('kb.downloadFail'), color: 'error' })
+      return
+    }
+    toast.add({ title: t('kb.downloadOk'), color: 'success' })
+  } finally {
+    previewDownloading.value = false
+  }
+}
+
 function closeDocPreview() {
   if (previewDirty.value) {
     askDiscardEdit(() => clearPreviewState())
@@ -1671,6 +1731,7 @@ const webEngineOptions = computed(() => [
   { label: t('kb.engineJina'), value: 'jina' },
   { label: t('kb.engineFirecrawl'), value: 'firecrawl' },
   { label: t('kb.engineBasic'), value: 'basic' },
+  { label: t('kb.engineCrawl4ai'), value: 'crawl4ai' },
 ])
 const textForm = reactive({ name: '', content: '', format: 'md' as 'md' | 'txt' })
 const uploadLoading = ref(false)
@@ -2151,6 +2212,8 @@ const settingsForm = reactive({
   rag_top_k_hybrid: 5,
   rag_min_score_hybrid: 0.3,
   hybrid_semantic_weight: 0.7,
+  effective_local: '',
+  expire_local: '',
 })
 
 function normalizeSearchMode(mode?: string) {
@@ -2174,6 +2237,8 @@ function syncSettingsFromKB(kb: KnowledgeBase | null) {
   settingsForm.rag_top_k_hybrid = modeTopK(kb, 'hybrid')
   settingsForm.rag_min_score_hybrid = modeMinScore(kb, 'hybrid')
   settingsForm.hybrid_semantic_weight = clampHybridWeight(kb?.hybrid_semantic_weight, 0.7)
+  settingsForm.effective_local = toDatetimeLocal(kb?.effective_at)
+  settingsForm.expire_local = toDatetimeLocal(kb?.expire_at)
 }
 
 async function saveKBSettings() {
@@ -2204,6 +2269,10 @@ async function saveKBSettings() {
       rag_top_k_hybrid: clampTopK(settingsForm.rag_top_k_hybrid),
       rag_min_score_hybrid: clampMinScore(settingsForm.rag_min_score_hybrid),
       hybrid_semantic_weight: clampHybridWeight(settingsForm.hybrid_semantic_weight),
+      effective_at: fromDatetimeLocal(settingsForm.effective_local),
+      expire_at: fromDatetimeLocal(settingsForm.expire_local),
+      clear_effective: !settingsForm.effective_local,
+      clear_expire: !settingsForm.expire_local,
     }
     const res = await updateKB(selectedKB.value.id, input)
     if (res.error) {

@@ -13,8 +13,20 @@
       </div>
     </div>
 
-    <div class="list-toolbar">
-      <span class="list-count">{{ t('agents.count', { n: agents.length }) }}</span>
+    <div v-if="!loading && agents.length > 0" class="list-toolbar">
+      <span class="list-count">{{ t('agents.count', { n: filteredAgents.length }) }}</span>
+      <UInput
+        v-model="searchQuery"
+        class="search-input"
+        icon="i-lucide-search"
+        :placeholder="t('agents.searchPh')"
+      />
+      <USelect
+        v-model="statusFilter"
+        class="status-filter"
+        :items="statusFilterOptions"
+        value-key="value"
+      />
       <span class="list-hint">{{ t('agents.cardHint') }}</span>
     </div>
 
@@ -32,10 +44,14 @@
       </CfEmptyState>
     </div>
 
+    <div v-else-if="filteredAgents.length === 0" class="cf-panel">
+      <CfEmptyState :icon="CF_ICONS.agent" :message="t('agents.filterEmpty')" />
+    </div>
+
     <!-- Card view -->
     <div v-else-if="viewMode === 'card'" class="agent-grid">
       <CfResourceCard
-        v-for="agent in agents"
+        v-for="agent in filteredAgents"
         :key="agent.id"
         :icon="CF_ICONS.agent"
         :title="agent.name"
@@ -93,7 +109,7 @@
           </thead>
           <tbody>
             <tr
-              v-for="agent in agents"
+              v-for="agent in filteredAgents"
               :key="agent.id"
               class="list-row"
               @dblclick="goEdit(agent)"
@@ -169,9 +185,30 @@ const { list, remove } = useAgents()
 const loading = ref(false)
 const agents = ref<Agent[]>([])
 const viewMode = ref<ViewMode>('card')
+const searchQuery = ref('')
+const statusFilter = ref<'all' | 'active' | 'disabled'>('all')
 const deleteVisible = ref(false)
 const deletingLoading = ref(false)
 const deleting = ref<Agent | null>(null)
+
+const statusFilterOptions = computed(() => [
+  { label: t('agents.filterAll'), value: 'all' },
+  { label: t('agents.filterActive'), value: 'active' },
+  { label: t('agents.filterInactive'), value: 'disabled' },
+])
+
+const filteredAgents = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return agents.value.filter((agent) => {
+    if (statusFilter.value === 'active' && agent.status !== 'active') return false
+    if (statusFilter.value === 'disabled' && agent.status === 'active') return false
+    if (!q) return true
+    const name = (agent.name || '').toLowerCase()
+    const desc = (agent.description || '').toLowerCase()
+    const model = (agent.model || '').toLowerCase()
+    return name.includes(q) || desc.includes(q) || model.includes(q)
+  })
+})
 
 function goCreate() {
   navigateTo('/agents/new')
@@ -238,9 +275,18 @@ onMounted(() => {
 
 .list-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 12px;
+}
+
+.search-input {
+  width: min(240px, 100%);
+}
+
+.status-filter {
+  width: 140px;
 }
 
 .list-count,

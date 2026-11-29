@@ -8,67 +8,69 @@
       </CfButton>
     </div>
     <div class="editor-header">
-      <CfButton tone="secondary" icon="i-lucide-arrow-left" @click="handleBack">
-        {{ t('common.back') }}
-      </CfButton>
-      <h3>{{ workflowName }}</h3>
-      <UBadge
-        v-if="canvasDirty"
-        size="sm"
-        variant="subtle"
-        color="warning"
-        :title="t('editor.unsavedTip')"
-      >
-        {{ t('editor.unsaved') }}
-      </UBadge>
-      <UBadge
-        v-if="currentWorkflow"
-        size="sm"
-        variant="subtle"
-        :color="statusType(currentWorkflow.status)"
-      >
-        {{ statusText(currentWorkflow.status) }}
-      </UBadge>
-      <UBadge v-else-if="isSmokeTest" size="sm" variant="subtle" color="warning">
-        {{ t('editor.routeTest') }}
-      </UBadge>
-      <template v-if="!collapseIssueChips">
-        <button
-          v-for="issue in graphIssues"
-          :key="issue.key"
-          type="button"
-          class="unbound-chip"
-          :class="issue.chipClass"
-          :title="issue.tip"
-          @click="issue.focus()"
+      <div class="editor-header__meta">
+        <CfButton tone="icon" icon="i-lucide-arrow-left" @click="handleBack">
+          {{ t('common.back') }}
+        </CfButton>
+        <h3 :title="workflowName">{{ workflowName }}</h3>
+        <UBadge
+          v-if="canvasDirty"
+          size="sm"
+          variant="subtle"
+          color="warning"
+          :title="t('editor.unsavedTip')"
         >
-          <UIcon :name="issue.icon" class="size-3.5" />
-          <span>{{ issue.label }}</span>
-        </button>
-      </template>
-      <div v-else ref="issueSummaryRef" class="issue-summary">
-        <button
-          type="button"
-          class="unbound-chip unbound-chip--summary"
-          :title="t('editor.issueSummaryTip')"
-          :aria-expanded="issueMenuOpen"
-          @click="issueMenuOpen = !issueMenuOpen"
+          {{ t('editor.unsaved') }}
+        </UBadge>
+        <UBadge
+          v-if="currentWorkflow"
+          size="sm"
+          variant="subtle"
+          :color="statusType(currentWorkflow.status)"
         >
-          <UIcon name="i-lucide-list-checks" class="size-3.5" />
-          <span>{{ t('editor.issueSummaryChip', { kinds: graphIssues.length, n: issueTotalCount }) }}</span>
-        </button>
-        <div v-if="issueMenuOpen" class="issue-summary__menu" role="menu">
+          {{ statusText(currentWorkflow.status) }}
+        </UBadge>
+        <UBadge v-else-if="isSmokeTest" size="sm" variant="subtle" color="warning">
+          {{ t('editor.routeTest') }}
+        </UBadge>
+        <template v-if="!collapseIssueChips">
           <button
             v-for="issue in graphIssues"
             :key="issue.key"
             type="button"
-            class="issue-summary__item"
-            role="menuitem"
-            @click="onIssueMenuPick(issue)"
+            class="unbound-chip"
+            :class="issue.chipClass"
+            :title="issue.tip"
+            @click="issue.focus()"
           >
             <UIcon :name="issue.icon" class="size-3.5" />
             <span>{{ issue.label }}</span>
           </button>
+        </template>
+        <div v-else ref="issueSummaryRef" class="issue-summary">
+          <button
+            type="button"
+            class="unbound-chip unbound-chip--summary"
+            :title="t('editor.issueSummaryTip')"
+            :aria-expanded="issueMenuOpen"
+            @click="issueMenuOpen = !issueMenuOpen"
+          >
+            <UIcon name="i-lucide-list-checks" class="size-3.5" />
+            <span>{{ t('editor.issueSummaryChip', { kinds: graphIssues.length, n: issueTotalCount }) }}</span>
+          </button>
+          <div v-if="issueMenuOpen" class="issue-summary__menu" role="menu">
+            <button
+              v-for="issue in graphIssues"
+              :key="issue.key"
+              type="button"
+              class="issue-summary__item"
+              role="menuitem"
+              @click="onIssueMenuPick(issue)"
+            >
+              <UIcon :name="issue.icon" class="size-3.5" />
+              <span>{{ issue.label }}</span>
+            </button>
+          </div>
         </div>
       </div>
       <div class="header-actions">
@@ -86,25 +88,26 @@
           :disabled="isSmokeTest || !canRedo"
           @click="handleRedo"
         />
+        <span class="header-actions__sep" aria-hidden="true" />
         <CfButton
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-pencil"
           :disabled="isSmokeTest"
           @click="editPopoverShow = true"
         >
-          {{ t('common.edit') }}
+          {{ t('editor.editInfo') }}
         </CfButton>
         <CfButton
-          tone="secondary"
-          icon="i-lucide-check"
-          :disabled="isSmokeTest"
+          tone="icon"
+          icon="i-lucide-save"
+          :disabled="isSmokeTest || !canvasDirty"
           :loading="saving"
           @click="handleSave"
         >
           {{ t('common.save') }}
         </CfButton>
         <CfButton
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-history"
           :disabled="isSmokeTest"
           @click="openVersions"
@@ -112,7 +115,7 @@
           {{ t('editor.versions') }}
         </CfButton>
         <CfButton
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-clock"
           :disabled="isSmokeTest"
           @click="openSchedules"
@@ -120,29 +123,28 @@
           {{ t('editor.schedules') }}
         </CfButton>
         <CfButton
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-layout-grid"
           :disabled="nodes.length === 0"
           @click="tidyLayout"
         >
           {{ t('editor.tidyLayout') }}
         </CfButton>
-        <CfButton
-          tone="secondary"
-          icon="i-lucide-bug"
+        <span
           class="debug-trigger"
           :class="{ 'is-active-run': hasActiveExecution && !showDebugPanel }"
-          @click="toggleDebugPanel"
         >
-          {{ t('editor.debug') }}
+          <CfButton tone="icon" icon="i-lucide-bug" @click="toggleDebugPanel">
+            {{ t('editor.debug') }}
+          </CfButton>
           <span
             v-if="hasActiveExecution && !showDebugPanel"
             class="debug-trigger__badge"
             :data-status="currentExecution?.status"
           />
-        </CfButton>
+        </span>
         <CfButton
-          tone="primary"
+          tone="icon-accent"
           icon="i-lucide-play"
           :disabled="isSmokeTest"
           :loading="executing"
@@ -1122,6 +1124,7 @@
             tone="danger"
             icon="i-lucide-trash-2"
             :disabled="!selectedNode"
+            :tip="t('editor.deleteSelectionTip')"
             @click="handleDeleteNode"
           >
             {{ t('editor.deleteNode') }}
@@ -2266,6 +2269,7 @@ const executionLogs = ref<any[]>([])
 const showOlderRuns = ref(false)
 const isDebugging = ref(false)
 const debugPollInterval = ref<number | null>(null)
+const execEventsAbort = ref<AbortController | null>(null)
 const isPolling = ref(false)
 const resuming = ref(false)
 const approving = ref(false)
@@ -2654,7 +2658,24 @@ const handleSaveBasic = async () => {
 }
 
 const handleNodesChange = (changes: any[]) => {
+  const removeIds = changes.filter(c => c.type === 'remove').map(c => String(c.id))
+  if (removeIds.length) {
+    checkpointGraph()
+    const idSet = new Set(removeIds)
+    nodes.value = nodes.value.filter(n => !idSet.has(n.id))
+    edges.value = edges.value.filter(e => !idSet.has(e.source) && !idSet.has(e.target))
+    if (selectedNode.value && idSet.has(selectedNode.value.id)) {
+      selectedNode.value = null
+      configDrawer.value = false
+    }
+    toast.add({ title: t('editor.nodeDeleted'), color: 'success' })
+  }
   for (const change of changes) {
+    if (change.type === 'select') {
+      const node = nodes.value.find(n => n.id === change.id)
+      if (node) node.selected = !!change.selected
+      continue
+    }
     if (change.type !== 'position' || !change.position) continue
     if (change.dragging === true) {
       checkpointDragStart()
@@ -2669,12 +2690,17 @@ const handleNodesChange = (changes: any[]) => {
 }
 
 const handleEdgesChange = (changes: any[]) => {
-  const removing = changes.some(c => c.type === 'remove')
-  if (removing) checkpointGraph()
+  const toRemove = changes.filter(c =>
+    c.type === 'remove' && edges.value.some(e => e.id === c.id),
+  )
+  if (toRemove.length) checkpointGraph()
+  for (const change of toRemove) {
+    edges.value = edges.value.filter(e => e.id !== change.id)
+  }
   for (const change of changes) {
-    if (change.type === 'remove') {
-      edges.value = edges.value.filter(e => e.id !== change.id)
-    }
+    if (change.type !== 'select') continue
+    const edge = edges.value.find(e => e.id === change.id)
+    if (edge) edge.selected = !!change.selected
   }
 }
 
@@ -3970,6 +3996,7 @@ const handleSave = async () => {
     toast.add({ title: t('editor.noSaveOnTest'), color: 'info' })
     return
   }
+  if (!canvasDirty.value) return
   if (!ensureBindConfigured()) return
   if (!ensureTeamsActive()) return
   if (!ensureHasTerminalNodes()) return
@@ -4147,32 +4174,134 @@ const handleExecute = async () => {
   }
 }
 
-const startExecutionPoll = (executionId: string) => {
+const applyLocalStreamProgress = (nodeId: string, message: string) => {
+  if (!nodeId || !message) return
+  nodes.value = nodes.value.map((n) => {
+    if (n.id !== nodeId) return n
+    const base = (n.class || '').split(' ').filter((c: string) => !c.startsWith('run-'))
+    base.push('run-running')
+    return {
+      ...n,
+      class: base.filter(Boolean).join(' '),
+      data: { ...(n.data || {}), streamProgress: message },
+    }
+  })
+}
+
+const finishExecutionWatch = async (executionId: string, st: string, errMsg?: string) => {
   stopPolling()
-  isPolling.value = true
+  isPolling.value = false
+  const execRes = await getExecution(workflowId.value, executionId)
+  if (execRes.data) {
+    currentExecution.value = execRes.data
+    applyNodeRunHighlight(execRes.data)
+  } else if (currentExecution.value) {
+    currentExecution.value = { ...currentExecution.value, status: st, error: errMsg || currentExecution.value.error }
+  }
+  if (st === 'waiting') return
+  isDebugging.value = false
+  loadExecutionHistory()
+  if (st === 'completed' || st === 'succeeded') {
+    toast.add({ title: t('editor.debugDone'), color: 'success' })
+  } else if (st === 'failed') {
+    toast.add({ title: t('editor.debugFail', { error: errMsg || currentExecution.value?.error || '' }), color: 'error' })
+  }
+}
+
+const startExecutionPollFallback = (executionId: string) => {
   debugPollInterval.value = window.setInterval(async () => {
     const execRes = await getExecution(workflowId.value, executionId)
     if (!execRes.data) return
     currentExecution.value = execRes.data
     applyNodeRunHighlight(execRes.data)
     const st = execRes.data.status
-    if (st === 'waiting') {
-      stopPolling()
-      isPolling.value = false
-      return
-    }
-    if (st === 'completed' || st === 'succeeded' || st === 'failed' || st === 'cancelled') {
-      stopPolling()
-      isPolling.value = false
-      isDebugging.value = false
-      loadExecutionHistory()
-      if (st === 'completed' || st === 'succeeded') {
-        toast.add({ title: t('editor.debugDone'), color: 'success' })
-      } else if (st === 'failed') {
-        toast.add({ title: t('editor.debugFail', { error: execRes.data.error || '' }), color: 'error' })
-      }
+    if (st === 'waiting' || st === 'completed' || st === 'succeeded' || st === 'failed' || st === 'cancelled') {
+      await finishExecutionWatch(executionId, st, execRes.data.error)
     }
   }, 1000)
+}
+
+const startExecutionPoll = (executionId: string) => {
+  stopPolling()
+  isPolling.value = true
+
+  const token = useAuth().getToken()
+  if (!token) {
+    startExecutionPollFallback(executionId)
+    return
+  }
+
+  const ac = new AbortController()
+  execEventsAbort.value = ac
+  void (async () => {
+    try {
+      const { fetchSse } = await import('~/utils/sseStream')
+      const { readChatApiBase, chatAuthHeaders } = await import('~/utils/chatApi')
+      await fetchSse(
+        `${readChatApiBase()}/api/v1/workflows/executions/${executionId}/events`,
+        {
+          method: 'GET',
+          headers: chatAuthHeaders(),
+          signal: ac.signal,
+          connectRetries: 1,
+          retryDelayMs: 300,
+        },
+        {
+          onEvent: (ev) => {
+            if (ev.event === 'progress') {
+              try {
+                const p = JSON.parse(ev.data) as { node_id?: string; message?: string }
+                if (p.node_id && p.message) applyLocalStreamProgress(p.node_id, p.message)
+              } catch { /* ignore */ }
+              return false
+            }
+            if (ev.event === 'status' || ev.event === 'done') {
+              try {
+                const p = JSON.parse(ev.data) as {
+                  status?: string
+                  current_node?: string
+                  error?: string
+                  wait_reason?: string
+                }
+                if (p.current_node && currentExecution.value) {
+                  currentExecution.value = {
+                    ...currentExecution.value,
+                    status: p.status || currentExecution.value.status,
+                    current_node: p.current_node,
+                    wait_reason: p.wait_reason,
+                    error: p.error,
+                  }
+                  applyNodeRunHighlight({
+                    current_node: p.current_node,
+                    node_runs: currentExecution.value.node_runs,
+                  })
+                } else if (p.status && currentExecution.value) {
+                  currentExecution.value = { ...currentExecution.value, status: p.status, error: p.error }
+                }
+                const st = p.status || ''
+                if (st === 'waiting' || st === 'completed' || st === 'succeeded' || st === 'failed' || st === 'cancelled') {
+                  void finishExecutionWatch(executionId, st, p.error)
+                  return true
+                }
+              } catch { /* ignore */ }
+              return ev.event === 'done'
+            }
+            return false
+          },
+        },
+      )
+      // 流意外结束且仍在跑：回退轮询
+      if (isPolling.value && !ac.signal.aborted && !debugPollInterval.value) {
+        startExecutionPollFallback(executionId)
+      }
+    } catch {
+      if (ac.signal.aborted) return
+      // SSE 不可用时回退轮询
+      if (isPolling.value && !debugPollInterval.value) {
+        startExecutionPollFallback(executionId)
+      }
+    }
+  })()
 }
 
 const handleResume = async () => {
@@ -4387,6 +4516,10 @@ const stopPolling = () => {
   if (debugPollInterval.value) {
     clearInterval(debugPollInterval.value)
     debugPollInterval.value = null
+  }
+  if (execEventsAbort.value) {
+    execEventsAbort.value.abort()
+    execEventsAbort.value = null
   }
   isPolling.value = false
 }
@@ -4924,17 +5057,31 @@ onMounted(() => {
 .editor-header {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 20px;
+  gap: 10px;
+  padding: 8px 12px;
   background: var(--cf-bg-elevated, #fff);
   border-bottom: 1px solid var(--cf-line, #e2e8f0);
+  min-height: 48px;
+}
+
+.editor-header__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
 }
 
 .editor-header h3 {
   margin: 0;
   flex: 1;
-  font-size: 16px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--cf-ink, inherit);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .unbound-chip {
@@ -5111,8 +5258,16 @@ onMounted(() => {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
+  flex-shrink: 0;
   margin-left: auto;
+}
+
+.header-actions__sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--cf-line, #e2e8f0);
 }
 
 .editor-container {
@@ -5531,19 +5686,22 @@ onMounted(() => {
 
 .debug-trigger {
   position: relative;
+  display: inline-flex;
+  align-items: center;
 }
-.debug-trigger.is-active-run {
+.debug-trigger.is-active-run :deep(.cf-btn) {
   box-shadow: 0 0 0 1px color-mix(in oklab, #ea580c 55%, transparent);
 }
 .debug-trigger__badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 2px;
+  right: 2px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #3b82f6;
   box-shadow: 0 0 0 2px var(--cf-bg-elevated, #fff);
+  pointer-events: none;
 }
 .debug-trigger__badge[data-status='waiting'] {
   background: #ea580c;
@@ -6062,20 +6220,17 @@ onMounted(() => {
   }
 
   .editor-header {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 12px;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px 8px;
   }
 
   .editor-header h3 {
-    flex: 1 1 100%;
-    order: -1;
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .header-actions {
-    width: 100%;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     margin-left: 0;
   }
 
