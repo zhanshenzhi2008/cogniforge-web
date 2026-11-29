@@ -6,13 +6,13 @@
     :default-viewport="{ x: 50, y: 50, zoom: 1 }"
     :default-edge-options="defaultEdgeOptions"
     :connection-mode="ConnectionMode.Loose"
-    :connection-radius="36"
+    :connection-radius="72"
     :connection-line-options="connectionLineOptions"
     :nodes-connectable="true"
     :nodes-draggable="true"
     :elements-selectable="true"
     :edges-updatable="true"
-    :connect-on-click="true"
+    :connect-on-click="false"
     :is-valid-connection="isValidConnection"
     :default-marker-color="'#4f46e5'"
     @node-click="handleNodeClick"
@@ -236,9 +236,10 @@ function bindNodeHint(kind: string, data: Record<string, unknown> | null | undef
 }
 
 /**
- * 箭头端点约定（ProcessOn 风格线头拖拽）：
- * - 从节点右侧/上下 source 线头拖出，跟鼠标移动
- * - 落到目标左侧 target 线头（Loose 模式也可落到节点附近）
+ * 箭头端点约定（ProcessOn 风格：只拖不点）：
+ * - 从节点右侧/上下 source 线头按住拖出，跟鼠标移动
+ * - 落到目标节点附近即可（Loose + 大 connection-radius）
+ * - 关掉 connect-on-click，避免与「单击节点开抽屉」抢手势
  * 条件节点：真/假从上下两个 source 出去
  */
 const defaultEdgeOptions = {
@@ -249,14 +250,14 @@ const defaultEdgeOptions = {
     height: 18,
     color: '#4f46e5',
   },
-  style: { stroke: '#4f46e5', strokeWidth: 2 },
+  style: { stroke: '#4f46e5', strokeWidth: 2.25 },
 }
 
 const connectionLineOptions = {
   type: ConnectionLineType.Bezier,
   style: {
     stroke: '#4f46e5',
-    strokeWidth: 2,
+    strokeWidth: 2.5,
     strokeDasharray: '6 4',
   },
   markerEnd: MarkerType.ArrowClosed,
@@ -303,10 +304,15 @@ const handleEdgesChange = (changes: any[]) => emit('edges-change', changes)
 /* 拖线时全局线头更醒目 */
 .vue-flow :deep(.vue-flow__connection-path) {
   stroke: #4f46e5;
-  stroke-width: 2;
+  stroke-width: 2.5;
 }
 
 .vue-flow :deep(.vue-flow__handle) {
-  z-index: 2;
+  z-index: 5;
+}
+
+/* 拖线中：合法落点线头绿晕 */
+.vue-flow :deep(.vue-flow__handle-valid) {
+  box-shadow: 0 0 0 6px rgb(34 197 94 / 0.28) !important;
 }
 </style>

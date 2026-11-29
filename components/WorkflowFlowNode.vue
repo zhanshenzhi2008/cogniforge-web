@@ -248,16 +248,25 @@ const displayHint = computed(() => {
   color: #b45309;
 }
 
-/* ProcessOn 风格线头：常显淡点，悬停放大可拖 */
+/* ProcessOn 风格线头：常显 + 扩大可点热区，悬停再放大 */
 .flow-node :deep(.flow-handle) {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border: 2px solid #fff;
   border-radius: 50%;
   background: #6366f1;
-  opacity: 0.55;
-  transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease;
-  box-shadow: 0 0 0 1px rgb(99 102 241 / 0.25);
+  opacity: 0.88;
+  transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 0 0 1px rgb(99 102 241 / 0.35);
+  cursor: crosshair;
+}
+
+/* 看不见的大热区，线头更好抓 */
+.flow-node :deep(.flow-handle)::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
 }
 
 .flow-node:hover :deep(.flow-handle),
@@ -266,18 +275,23 @@ const displayHint = computed(() => {
 .flow-node :deep(.vue-flow__handle-connecting),
 .flow-node :deep(.vue-flow__handle-valid) {
   opacity: 1;
-  transform: scale(1.35);
+  transform: scale(1.45);
   background: #4f46e5;
   cursor: crosshair;
+  box-shadow: 0 0 0 4px rgb(99 102 241 / 0.22);
 }
 
 .flow-node :deep(.flow-handle--target) {
   background: #0ea5e9;
+  box-shadow: 0 0 0 1px rgb(14 165 233 / 0.4);
 }
 
 .flow-node:hover :deep(.flow-handle--target),
-.flow-node :deep(.flow-handle--target:hover) {
+.flow-node :deep(.flow-handle--target:hover),
+.flow-node :deep(.flow-handle--target.connecting),
+.flow-node :deep(.vue-flow__handle-valid) {
   background: #0284c7;
+  box-shadow: 0 0 0 4px rgb(14 165 233 / 0.28);
 }
 
 .flow-handle-tag {
