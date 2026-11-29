@@ -8,67 +8,69 @@
       </CfButton>
     </div>
     <div class="editor-header">
-      <CfButton tone="secondary" icon="i-lucide-arrow-left" @click="handleBack">
-        {{ t('common.back') }}
-      </CfButton>
-      <h3>{{ workflowName }}</h3>
-      <UBadge
-        v-if="canvasDirty"
-        size="sm"
-        variant="subtle"
-        color="warning"
-        :title="t('editor.unsavedTip')"
-      >
-        {{ t('editor.unsaved') }}
-      </UBadge>
-      <UBadge
-        v-if="currentWorkflow"
-        size="sm"
-        variant="subtle"
-        :color="statusType(currentWorkflow.status)"
-      >
-        {{ statusText(currentWorkflow.status) }}
-      </UBadge>
-      <UBadge v-else-if="isSmokeTest" size="sm" variant="subtle" color="warning">
-        {{ t('editor.routeTest') }}
-      </UBadge>
-      <template v-if="!collapseIssueChips">
-        <button
-          v-for="issue in graphIssues"
-          :key="issue.key"
-          type="button"
-          class="unbound-chip"
-          :class="issue.chipClass"
-          :title="issue.tip"
-          @click="issue.focus()"
+      <div class="editor-header__meta">
+        <CfButton tone="icon" icon="i-lucide-arrow-left" @click="handleBack">
+          {{ t('common.back') }}
+        </CfButton>
+        <h3 :title="workflowName">{{ workflowName }}</h3>
+        <UBadge
+          v-if="canvasDirty"
+          size="sm"
+          variant="subtle"
+          color="warning"
+          :title="t('editor.unsavedTip')"
         >
-          <UIcon :name="issue.icon" class="size-3.5" />
-          <span>{{ issue.label }}</span>
-        </button>
-      </template>
-      <div v-else ref="issueSummaryRef" class="issue-summary">
-        <button
-          type="button"
-          class="unbound-chip unbound-chip--summary"
-          :title="t('editor.issueSummaryTip')"
-          :aria-expanded="issueMenuOpen"
-          @click="issueMenuOpen = !issueMenuOpen"
+          {{ t('editor.unsaved') }}
+        </UBadge>
+        <UBadge
+          v-if="currentWorkflow"
+          size="sm"
+          variant="subtle"
+          :color="statusType(currentWorkflow.status)"
         >
-          <UIcon name="i-lucide-list-checks" class="size-3.5" />
-          <span>{{ t('editor.issueSummaryChip', { kinds: graphIssues.length, n: issueTotalCount }) }}</span>
-        </button>
-        <div v-if="issueMenuOpen" class="issue-summary__menu" role="menu">
+          {{ statusText(currentWorkflow.status) }}
+        </UBadge>
+        <UBadge v-else-if="isSmokeTest" size="sm" variant="subtle" color="warning">
+          {{ t('editor.routeTest') }}
+        </UBadge>
+        <template v-if="!collapseIssueChips">
           <button
             v-for="issue in graphIssues"
             :key="issue.key"
             type="button"
-            class="issue-summary__item"
-            role="menuitem"
-            @click="onIssueMenuPick(issue)"
+            class="unbound-chip"
+            :class="issue.chipClass"
+            :title="issue.tip"
+            @click="issue.focus()"
           >
             <UIcon :name="issue.icon" class="size-3.5" />
             <span>{{ issue.label }}</span>
           </button>
+        </template>
+        <div v-else ref="issueSummaryRef" class="issue-summary">
+          <button
+            type="button"
+            class="unbound-chip unbound-chip--summary"
+            :title="t('editor.issueSummaryTip')"
+            :aria-expanded="issueMenuOpen"
+            @click="issueMenuOpen = !issueMenuOpen"
+          >
+            <UIcon name="i-lucide-list-checks" class="size-3.5" />
+            <span>{{ t('editor.issueSummaryChip', { kinds: graphIssues.length, n: issueTotalCount }) }}</span>
+          </button>
+          <div v-if="issueMenuOpen" class="issue-summary__menu" role="menu">
+            <button
+              v-for="issue in graphIssues"
+              :key="issue.key"
+              type="button"
+              class="issue-summary__item"
+              role="menuitem"
+              @click="onIssueMenuPick(issue)"
+            >
+              <UIcon :name="issue.icon" class="size-3.5" />
+              <span>{{ issue.label }}</span>
+            </button>
+          </div>
         </div>
       </div>
       <div class="header-actions">
@@ -86,17 +88,18 @@
           :disabled="isSmokeTest || !canRedo"
           @click="handleRedo"
         />
+        <span class="header-actions__sep" aria-hidden="true" />
         <CfButton
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-pencil"
           :disabled="isSmokeTest"
           @click="editPopoverShow = true"
         >
-          {{ t('common.edit') }}
+          {{ t('editor.editInfo') }}
         </CfButton>
         <CfButton
-          tone="secondary"
-          icon="i-lucide-check"
+          tone="icon"
+          icon="i-lucide-save"
           :disabled="isSmokeTest"
           :loading="saving"
           @click="handleSave"
@@ -104,7 +107,7 @@
           {{ t('common.save') }}
         </CfButton>
         <CfButton
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-history"
           :disabled="isSmokeTest"
           @click="openVersions"
@@ -112,7 +115,7 @@
           {{ t('editor.versions') }}
         </CfButton>
         <CfButton
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-clock"
           :disabled="isSmokeTest"
           @click="openSchedules"
@@ -120,29 +123,28 @@
           {{ t('editor.schedules') }}
         </CfButton>
         <CfButton
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-layout-grid"
           :disabled="nodes.length === 0"
           @click="tidyLayout"
         >
           {{ t('editor.tidyLayout') }}
         </CfButton>
-        <CfButton
-          tone="secondary"
-          icon="i-lucide-bug"
+        <span
           class="debug-trigger"
           :class="{ 'is-active-run': hasActiveExecution && !showDebugPanel }"
-          @click="toggleDebugPanel"
         >
-          {{ t('editor.debug') }}
+          <CfButton tone="icon" icon="i-lucide-bug" @click="toggleDebugPanel">
+            {{ t('editor.debug') }}
+          </CfButton>
           <span
             v-if="hasActiveExecution && !showDebugPanel"
             class="debug-trigger__badge"
             :data-status="currentExecution?.status"
           />
-        </CfButton>
+        </span>
         <CfButton
-          tone="primary"
+          tone="icon-accent"
           icon="i-lucide-play"
           :disabled="isSmokeTest"
           :loading="executing"
@@ -4947,17 +4949,31 @@ onMounted(() => {
 .editor-header {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 20px;
+  gap: 10px;
+  padding: 8px 12px;
   background: var(--cf-bg-elevated, #fff);
   border-bottom: 1px solid var(--cf-line, #e2e8f0);
+  min-height: 48px;
+}
+
+.editor-header__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
 }
 
 .editor-header h3 {
   margin: 0;
   flex: 1;
-  font-size: 16px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--cf-ink, inherit);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .unbound-chip {
@@ -5134,8 +5150,16 @@ onMounted(() => {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
+  flex-shrink: 0;
   margin-left: auto;
+}
+
+.header-actions__sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--cf-line, #e2e8f0);
 }
 
 .editor-container {
@@ -5554,19 +5578,22 @@ onMounted(() => {
 
 .debug-trigger {
   position: relative;
+  display: inline-flex;
+  align-items: center;
 }
-.debug-trigger.is-active-run {
+.debug-trigger.is-active-run :deep(.cf-btn) {
   box-shadow: 0 0 0 1px color-mix(in oklab, #ea580c 55%, transparent);
 }
 .debug-trigger__badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 2px;
+  right: 2px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #3b82f6;
   box-shadow: 0 0 0 2px var(--cf-bg-elevated, #fff);
+  pointer-events: none;
 }
 .debug-trigger__badge[data-status='waiting'] {
   background: #ea580c;
@@ -6085,20 +6112,17 @@ onMounted(() => {
   }
 
   .editor-header {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 12px;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px 8px;
   }
 
   .editor-header h3 {
-    flex: 1 1 100%;
-    order: -1;
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .header-actions {
-    width: 100%;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     margin-left: 0;
   }
 
