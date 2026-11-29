@@ -602,6 +602,10 @@
               :placeholder="t('editor.teamIdTemplatePh')"
             />
             <p class="field__hint">{{ t('editor.teamIdHint') }}</p>
+            <p v-if="teamInactiveWarning" class="field__hint field__hint--warn">
+              {{ teamInactiveWarning }}
+              <NuxtLink to="/teams" class="field__link" target="_blank">{{ t('editor.teamGoEnable') }}</NuxtLink>
+            </p>
             <p v-if="!teamOptions.length" class="field__hint">
               {{ t('editor.teamPickEmptyHint') }}
               <NuxtLink to="/teams" class="field__link" target="_blank">{{ t('editor.teamGoCreate') }}</NuxtLink>
@@ -2028,11 +2032,20 @@ function initDebugFormFromStartVars() {
 }
 
 const teamOptions = ref<{ label: string, value: string }[]>([])
+/** 含停用小队，用于抽屉警告（下拉仍只列启用） */
+const teamStatusById = ref<Record<string, { name: string, active: boolean }>>({})
 /** 下拉仅在当前值是已有小队时高亮；模板/手写 ID 时留空 */
 const teamSelectValue = computed(() => {
   const cur = String(nodeConfig.teamId || '').trim()
   if (!cur || cur.includes('{{')) return undefined
   return teamOptions.value.some(o => o.value === cur) ? cur : undefined
+})
+const teamInactiveWarning = computed(() => {
+  const cur = String(nodeConfig.teamId || '').trim()
+  if (!cur || cur.includes('{{')) return ''
+  const meta = teamStatusById.value[cur]
+  if (!meta || meta.active) return ''
+  return t('editor.teamInactiveWarn', { name: meta.name || cur })
 })
 const workflowPickOptions = ref<{ label: string, value: string }[]>([])
 const subflowWorkflowOptions = computed(() =>
@@ -2885,7 +2898,17 @@ async function refreshTeamOptions() {
     toast.add({ title: res.error, color: 'error' })
     return
   }
-  teamOptions.value = (res.data || [])
+  const all = res.data || []
+  const statusMap: Record<string, { name: string, active: boolean }> = {}
+  for (const t of all) {
+    if (!t.id) continue
+    statusMap[t.id] = {
+      name: t.name || t.id,
+      active: !t.status || t.status === 'active',
+    }
+  }
+  teamStatusById.value = statusMap
+  teamOptions.value = all
     .filter(t => t.id && (!t.status || t.status === 'active'))
     .map(t => ({ label: t.name || t.id, value: t.id }))
   syncBindCaptions()

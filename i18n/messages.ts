@@ -1671,6 +1671,11 @@ export const M = {
   'editor.teamPickEmpty': { 'zh-CN': '暂无可用团队', 'en-US': 'No teams yet' },
   'editor.teamPickEmptyHint': { 'zh-CN': '请先在「小队」页创建团队（含主管/工人），再回来选择。', 'en-US': 'Create a team under Teams first, then pick it here.' },
   'editor.teamGoCreate': { 'zh-CN': '去创建 →', 'en-US': 'Create team →' },
+  'editor.teamGoEnable': { 'zh-CN': '去启用 →', 'en-US': 'Enable team →' },
+  'editor.teamInactiveWarn': {
+    'zh-CN': '当前绑定的「{name}」已停用，运行会失败',
+    'en-US': 'Bound team “{name}” is disabled; runs will fail',
+  },
   'editor.teamPickHint': { 'zh-CN': '运行时由主管分派或交接；等同竞品的多智能体 / Crew 节点', 'en-US': 'Runs as supervisor/handoff; like multi-agent / Crew nodes elsewhere' },
   'editor.teamIdTemplatePh': {
     'zh-CN': '小队 ID，或 {{team_id}}',
