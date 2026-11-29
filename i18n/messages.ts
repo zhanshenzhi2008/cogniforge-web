@@ -1071,7 +1071,7 @@ export const M = {
   'flows.sub': { 'zh-CN': '在画布上编排自动化。', 'en-US': 'Orchestrate automations on the canvas.' },
   'flows.new': { 'zh-CN': '新建工作流', 'en-US': 'New Flow' },
   'flows.count': { 'zh-CN': '{n} 条工作流', 'en-US': '{n} flows' },
-  'flows.hint': { 'zh-CN': '双击行打开画布', 'en-US': 'Double-click a row to open the canvas' },
+  'flows.hint': { 'zh-CN': '双击卡片打开画布', 'en-US': 'Double-click a card to open the canvas' },
   'flows.searchPh': { 'zh-CN': '搜索名称或描述…', 'en-US': 'Search name or description…' },
   'flows.filterAll': { 'zh-CN': '全部状态', 'en-US': 'All statuses' },
   'flows.filterEmpty': { 'zh-CN': '没有符合筛选的工作流', 'en-US': 'No flows match the filter' },
