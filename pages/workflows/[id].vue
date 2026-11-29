@@ -2269,6 +2269,7 @@ const executionLogs = ref<any[]>([])
 const showOlderRuns = ref(false)
 const isDebugging = ref(false)
 const debugPollInterval = ref<number | null>(null)
+const execEventsAbort = ref<AbortController | null>(null)
 const isPolling = ref(false)
 const resuming = ref(false)
 const approving = ref(false)
@@ -4173,32 +4174,134 @@ const handleExecute = async () => {
   }
 }
 
-const startExecutionPoll = (executionId: string) => {
+const applyLocalStreamProgress = (nodeId: string, message: string) => {
+  if (!nodeId || !message) return
+  nodes.value = nodes.value.map((n) => {
+    if (n.id !== nodeId) return n
+    const base = (n.class || '').split(' ').filter((c: string) => !c.startsWith('run-'))
+    base.push('run-running')
+    return {
+      ...n,
+      class: base.filter(Boolean).join(' '),
+      data: { ...(n.data || {}), streamProgress: message },
+    }
+  })
+}
+
+const finishExecutionWatch = async (executionId: string, st: string, errMsg?: string) => {
   stopPolling()
-  isPolling.value = true
+  isPolling.value = false
+  const execRes = await getExecution(workflowId.value, executionId)
+  if (execRes.data) {
+    currentExecution.value = execRes.data
+    applyNodeRunHighlight(execRes.data)
+  } else if (currentExecution.value) {
+    currentExecution.value = { ...currentExecution.value, status: st, error: errMsg || currentExecution.value.error }
+  }
+  if (st === 'waiting') return
+  isDebugging.value = false
+  loadExecutionHistory()
+  if (st === 'completed' || st === 'succeeded') {
+    toast.add({ title: t('editor.debugDone'), color: 'success' })
+  } else if (st === 'failed') {
+    toast.add({ title: t('editor.debugFail', { error: errMsg || currentExecution.value?.error || '' }), color: 'error' })
+  }
+}
+
+const startExecutionPollFallback = (executionId: string) => {
   debugPollInterval.value = window.setInterval(async () => {
     const execRes = await getExecution(workflowId.value, executionId)
     if (!execRes.data) return
     currentExecution.value = execRes.data
     applyNodeRunHighlight(execRes.data)
     const st = execRes.data.status
-    if (st === 'waiting') {
-      stopPolling()
-      isPolling.value = false
-      return
-    }
-    if (st === 'completed' || st === 'succeeded' || st === 'failed' || st === 'cancelled') {
-      stopPolling()
-      isPolling.value = false
-      isDebugging.value = false
-      loadExecutionHistory()
-      if (st === 'completed' || st === 'succeeded') {
-        toast.add({ title: t('editor.debugDone'), color: 'success' })
-      } else if (st === 'failed') {
-        toast.add({ title: t('editor.debugFail', { error: execRes.data.error || '' }), color: 'error' })
-      }
+    if (st === 'waiting' || st === 'completed' || st === 'succeeded' || st === 'failed' || st === 'cancelled') {
+      await finishExecutionWatch(executionId, st, execRes.data.error)
     }
   }, 1000)
+}
+
+const startExecutionPoll = (executionId: string) => {
+  stopPolling()
+  isPolling.value = true
+
+  const token = useAuth().getToken()
+  if (!token) {
+    startExecutionPollFallback(executionId)
+    return
+  }
+
+  const ac = new AbortController()
+  execEventsAbort.value = ac
+  void (async () => {
+    try {
+      const { fetchSse } = await import('~/utils/sseStream')
+      const { readChatApiBase, chatAuthHeaders } = await import('~/utils/chatApi')
+      await fetchSse(
+        `${readChatApiBase()}/api/v1/workflows/executions/${executionId}/events`,
+        {
+          method: 'GET',
+          headers: chatAuthHeaders(),
+          signal: ac.signal,
+          connectRetries: 1,
+          retryDelayMs: 300,
+        },
+        {
+          onEvent: (ev) => {
+            if (ev.event === 'progress') {
+              try {
+                const p = JSON.parse(ev.data) as { node_id?: string; message?: string }
+                if (p.node_id && p.message) applyLocalStreamProgress(p.node_id, p.message)
+              } catch { /* ignore */ }
+              return false
+            }
+            if (ev.event === 'status' || ev.event === 'done') {
+              try {
+                const p = JSON.parse(ev.data) as {
+                  status?: string
+                  current_node?: string
+                  error?: string
+                  wait_reason?: string
+                }
+                if (p.current_node && currentExecution.value) {
+                  currentExecution.value = {
+                    ...currentExecution.value,
+                    status: p.status || currentExecution.value.status,
+                    current_node: p.current_node,
+                    wait_reason: p.wait_reason,
+                    error: p.error,
+                  }
+                  applyNodeRunHighlight({
+                    current_node: p.current_node,
+                    node_runs: currentExecution.value.node_runs,
+                  })
+                } else if (p.status && currentExecution.value) {
+                  currentExecution.value = { ...currentExecution.value, status: p.status, error: p.error }
+                }
+                const st = p.status || ''
+                if (st === 'waiting' || st === 'completed' || st === 'succeeded' || st === 'failed' || st === 'cancelled') {
+                  void finishExecutionWatch(executionId, st, p.error)
+                  return true
+                }
+              } catch { /* ignore */ }
+              return ev.event === 'done'
+            }
+            return false
+          },
+        },
+      )
+      // 流意外结束且仍在跑：回退轮询
+      if (isPolling.value && !ac.signal.aborted && !debugPollInterval.value) {
+        startExecutionPollFallback(executionId)
+      }
+    } catch {
+      if (ac.signal.aborted) return
+      // SSE 不可用时回退轮询
+      if (isPolling.value && !debugPollInterval.value) {
+        startExecutionPollFallback(executionId)
+      }
+    }
+  })()
 }
 
 const handleResume = async () => {
@@ -4413,6 +4516,10 @@ const stopPolling = () => {
   if (debugPollInterval.value) {
     clearInterval(debugPollInterval.value)
     debugPollInterval.value = null
+  }
+  if (execEventsAbort.value) {
+    execEventsAbort.value.abort()
+    execEventsAbort.value = null
   }
   isPolling.value = false
 }
