@@ -2098,6 +2098,11 @@ export const M = {
   'kb.lifecycleFail': { 'zh-CN': '更新业务状态失败', 'en-US': 'Failed to update lifecycle' },
   'kb.parseStatus': { 'zh-CN': '解析', 'en-US': 'Parse' },
   'kb.lifecycleCol': { 'zh-CN': '业务状态', 'en-US': 'Lifecycle' },
+  'kb.settingsValidity': { 'zh-CN': '库级生效窗', 'en-US': 'Library validity window' },
+  'kb.settingsValidityDesc': {
+    'zh-CN': '整库统一生效/失效时间；空表示不限制。仍与单篇文档时间取交集。',
+    'en-US': 'Library-wide effective/expire times; empty means unlimited. Combined with each document’s window.',
+  },
   'kb.effectiveAt': { 'zh-CN': '生效时间', 'en-US': 'Effective from' },
   'kb.expireAt': { 'zh-CN': '失效时间', 'en-US': 'Expires at' },
   'kb.saveValidity': { 'zh-CN': '保存有效期', 'en-US': 'Save validity' },

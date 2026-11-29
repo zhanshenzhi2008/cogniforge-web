@@ -629,6 +629,33 @@
                 </div>
               </section>
 
+              <section class="settings-section" :inert="!isKBOwner || undefined">
+                <h3 class="settings-section__title">{{ t('kb.settingsValidity') }}</h3>
+                <p class="settings-section__desc">{{ t('kb.settingsValidityDesc') }}</p>
+                <div class="preview-validity">
+                  <div class="field field--compact">
+                    <label class="field__label">{{ t('kb.effectiveAt') }}</label>
+                    <UInput
+                      v-model="settingsForm.effective_local"
+                      type="datetime-local"
+                      size="sm"
+                      class="w-full"
+                      :disabled="!isKBOwner || settingsSaving"
+                    />
+                  </div>
+                  <div class="field field--compact">
+                    <label class="field__label">{{ t('kb.expireAt') }}</label>
+                    <UInput
+                      v-model="settingsForm.expire_local"
+                      type="datetime-local"
+                      size="sm"
+                      class="w-full"
+                      :disabled="!isKBOwner || settingsSaving"
+                    />
+                  </div>
+                </div>
+              </section>
+
               <div v-if="isKBOwner" class="settings-actions">
                 <CfButton
                   tone="primary"
@@ -2184,6 +2211,8 @@ const settingsForm = reactive({
   rag_top_k_hybrid: 5,
   rag_min_score_hybrid: 0.3,
   hybrid_semantic_weight: 0.7,
+  effective_local: '',
+  expire_local: '',
 })
 
 function normalizeSearchMode(mode?: string) {
@@ -2207,6 +2236,8 @@ function syncSettingsFromKB(kb: KnowledgeBase | null) {
   settingsForm.rag_top_k_hybrid = modeTopK(kb, 'hybrid')
   settingsForm.rag_min_score_hybrid = modeMinScore(kb, 'hybrid')
   settingsForm.hybrid_semantic_weight = clampHybridWeight(kb?.hybrid_semantic_weight, 0.7)
+  settingsForm.effective_local = toDatetimeLocal(kb?.effective_at)
+  settingsForm.expire_local = toDatetimeLocal(kb?.expire_at)
 }
 
 async function saveKBSettings() {
@@ -2237,6 +2268,10 @@ async function saveKBSettings() {
       rag_top_k_hybrid: clampTopK(settingsForm.rag_top_k_hybrid),
       rag_min_score_hybrid: clampMinScore(settingsForm.rag_min_score_hybrid),
       hybrid_semantic_weight: clampHybridWeight(settingsForm.hybrid_semantic_weight),
+      effective_at: fromDatetimeLocal(settingsForm.effective_local),
+      expire_at: fromDatetimeLocal(settingsForm.expire_local),
+      clear_effective: !settingsForm.effective_local,
+      clear_expire: !settingsForm.expire_local,
     }
     const res = await updateKB(selectedKB.value.id, input)
     if (res.error) {

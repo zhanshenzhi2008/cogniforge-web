@@ -45,6 +45,8 @@ export interface KnowledgeBase {
   rerank_provider_hybrid?: string
   visibility?: string
   status: 'active' | 'disabled'
+  effective_at?: string | null
+  expire_at?: string | null
   metadata: Record<string, any>
   doc_count: number
   created_at: string
@@ -108,6 +110,10 @@ export interface UpdateKBInput {
   rerank_provider_hybrid?: string
   visibility?: string
   status?: string
+  effective_at?: string | null
+  expire_at?: string | null
+  clear_effective?: boolean
+  clear_expire?: boolean
 }
 
 export interface ParseOptions {
