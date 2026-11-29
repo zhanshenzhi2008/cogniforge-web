@@ -27,6 +27,12 @@
         :items="statusFilterOptions"
         value-key="value"
       />
+      <USelect
+        v-model="modeFilter"
+        class="mode-filter"
+        :items="modeFilterOptions"
+        value-key="value"
+      />
     </div>
 
     <div v-if="loading" class="cf-panel">
@@ -513,6 +519,7 @@ const statusUpdatingId = ref('')
 const viewMode = ref<ViewMode>('card')
 const searchQuery = ref('')
 const statusFilter = ref<'all' | 'active' | 'inactive'>('all')
+const modeFilter = ref<'all' | TeamMode>('all')
 const showLimits = ref(false)
 const limitsSaving = ref(false)
 const limitsEditing = ref<AgentTeam | null>(null)
@@ -656,11 +663,22 @@ const statusFilterOptions = computed(() => [
   { label: t('teams.filterInactive'), value: 'inactive' },
 ])
 
+const modeFilterOptions = computed(() => [
+  { label: t('teams.filterModeAll'), value: 'all' },
+  { label: t('teams.modeSupervisor'), value: 'supervisor' },
+  { label: t('teams.modePipeline'), value: 'pipeline' },
+  { label: t('teams.modeHandoff'), value: 'handoff' },
+])
+
 const filteredTeams = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   return teams.value.filter((team) => {
     if (statusFilter.value === 'active' && !isTeamActive(team)) return false
     if (statusFilter.value === 'inactive' && isTeamActive(team)) return false
+    if (modeFilter.value !== 'all') {
+      const mode = (team.mode || 'supervisor') as TeamMode
+      if (mode !== modeFilter.value) return false
+    }
     if (!q) return true
     const name = (team.name || '').toLowerCase()
     const desc = (team.description || '').toLowerCase()
@@ -1160,7 +1178,8 @@ onMounted(() => {
 .search-input {
   width: min(240px, 100%);
 }
-.status-filter {
+.status-filter,
+.mode-filter {
   width: 140px;
 }
 .team-grid {

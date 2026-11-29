@@ -378,6 +378,7 @@ export const M = {
   'teams.filterAll': { 'zh-CN': '全部状态', 'en-US': 'All statuses' },
   'teams.filterActive': { 'zh-CN': '仅启用', 'en-US': 'Enabled only' },
   'teams.filterInactive': { 'zh-CN': '仅停用', 'en-US': 'Disabled only' },
+  'teams.filterModeAll': { 'zh-CN': '全部模式', 'en-US': 'All modes' },
   'teams.filterEmpty': { 'zh-CN': '没有符合筛选的小队', 'en-US': 'No teams match the filter' },
   'teams.noDesc': { 'zh-CN': '暂无描述', 'en-US': 'No description' },
   'teams.members': { 'zh-CN': '{n} 名成员', 'en-US': '{n} members' },
