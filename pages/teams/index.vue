@@ -38,6 +38,13 @@
         <template #badges>
           <UBadge variant="subtle" color="neutral" size="sm">{{ modeLabel(team.mode) }}</UBadge>
           <UBadge
+            size="sm"
+            variant="subtle"
+            :color="isTeamActive(team) ? 'success' : 'neutral'"
+          >
+            {{ isTeamActive(team) ? t('common.enabled') : t('common.disabled') }}
+          </UBadge>
+          <UBadge
             v-if="isWorkerRetry(team)"
             variant="subtle"
             color="warning"
@@ -57,6 +64,15 @@
           </UBadge>
         </template>
         <template #actions>
+          <UButton
+            size="sm"
+            variant="ghost"
+            :loading="statusUpdatingId === team.id"
+            :title="isTeamActive(team) ? t('teams.disable') : t('teams.enable')"
+            @click="toggleTeamStatus(team)"
+          >
+            {{ isTeamActive(team) ? t('common.disabled') : t('common.enabled') }}
+          </UButton>
           <UButton size="sm" variant="ghost" :title="t('teams.edit')" @click="openEdit(team)">
             {{ t('common.edit') }}
           </UButton>
@@ -133,6 +149,13 @@
                 <div class="team-mode-cell">
                   <UBadge variant="subtle" color="neutral" size="sm">{{ modeLabel(team.mode) }}</UBadge>
                   <UBadge
+                    size="sm"
+                    variant="subtle"
+                    :color="isTeamActive(team) ? 'success' : 'neutral'"
+                  >
+                    {{ isTeamActive(team) ? t('common.enabled') : t('common.disabled') }}
+                  </UBadge>
+                  <UBadge
                     v-if="isWorkerRetry(team)"
                     variant="subtle"
                     color="warning"
@@ -153,6 +176,15 @@
               <td class="cf-muted">{{ team.description || '—' }}</td>
               <td>
                 <div class="team-list-actions">
+                  <UButton
+                    size="sm"
+                    variant="ghost"
+                    :loading="statusUpdatingId === team.id"
+                    :title="isTeamActive(team) ? t('teams.disable') : t('teams.enable')"
+                    @click="toggleTeamStatus(team)"
+                  >
+                    {{ isTeamActive(team) ? t('common.disabled') : t('common.enabled') }}
+                  </UButton>
                   <UButton size="sm" variant="ghost" :title="t('teams.edit')" @click="openEdit(team)">
                     {{ t('common.edit') }}
                   </UButton>
@@ -440,6 +472,7 @@ const { list: listConversations, get: getConversation } = useConversations()
 const expandingId = ref('')
 const expandingParallelId = ref('')
 const cloningId = ref('')
+const statusUpdatingId = ref('')
 const viewMode = ref<ViewMode>('card')
 const showLimits = ref(false)
 const limitsSaving = ref(false)
@@ -606,6 +639,10 @@ function isConfigTruthy(v: unknown) {
   return v === true || v === 'true' || v === 1 || v === '1'
 }
 
+function isTeamActive(team: AgentTeam) {
+  return !team.status || team.status === 'active'
+}
+
 function isWorkerRetry(team: AgentTeam) {
   return isConfigTruthy(team.config?.worker_retry_once)
 }
@@ -691,6 +728,29 @@ async function saveEdit() {
   }
   finally {
     editSaving.value = false
+  }
+}
+
+async function toggleTeamStatus(team: AgentTeam) {
+  const next = isTeamActive(team) ? 'inactive' : 'active'
+  statusUpdatingId.value = team.id
+  try {
+    const res = await update(team.id, { status: next })
+    if (res.error) {
+      toast.add({ title: res.error, color: 'error' })
+      return
+    }
+    if (res.data) {
+      const i = teams.value.findIndex(x => x.id === team.id)
+      if (i >= 0) teams.value[i] = res.data
+    }
+    toast.add({
+      title: next === 'active' ? t('teams.enabledOk') : t('teams.disabledOk'),
+      color: 'success',
+    })
+  }
+  finally {
+    statusUpdatingId.value = ''
   }
 }
 
