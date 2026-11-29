@@ -2,7 +2,9 @@
  * Knowledge Base types and API composable
  */
 
+import { resolveApiBase } from '../utils/apiBase'
 import { useApi } from './useApi'
+import { useAuth } from './useAuth'
 
 export interface KnowledgeFolder {
   id: string
@@ -298,6 +300,53 @@ export const useKnowledgeBases = () => {
     }
   }
 
+  /** 带鉴权下载原文件（非 JSON） */
+  const downloadDoc = async (
+    kbId: string,
+    docId: string,
+    fileName?: string
+  ): Promise<{ error?: string }> => {
+    try {
+      const runtime = useRuntimeConfig()
+      const base = resolveApiBase(String(runtime.public?.apiBase ?? ''))
+      const auth = useAuth()
+      const token = auth.getToken()
+      const headers: HeadersInit = {}
+      if (token) headers.Authorization = `Bearer ${token}`
+      const res = await fetch(`${base}/api/v1/knowledge/${kbId}/documents/${docId}/download`, {
+        method: 'GET',
+        headers,
+      })
+      if (res.status === 401) {
+        auth.redirectToLogin()
+        return { error: '未登录' }
+      }
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`
+        try {
+          const body = await res.json()
+          if (body?.message) msg = body.message
+          else if (body?.error) msg = body.error
+        } catch {
+          /* binary or empty */
+        }
+        return { error: msg }
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = (fileName && fileName.trim()) || `document-${docId}`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      return {}
+    } catch (err: any) {
+      return { error: err.message || '下载失败' }
+    }
+  }
+
   const updateDocContent = async (
     kbId: string,
     docId: string,
@@ -446,6 +495,7 @@ export const useKnowledgeBases = () => {
     deleteKB,
     listDocs,
     getDoc,
+    downloadDoc,
     updateDocContent,
     uploadDoc,
     previewChunks,

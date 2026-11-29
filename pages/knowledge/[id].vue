@@ -183,6 +183,13 @@
                     </div>
                     <CfButton
                       tone="icon"
+                      icon="i-lucide-download"
+                      :tip="t('kb.download')"
+                      :loading="previewDownloading"
+                      @click="downloadPreviewDoc"
+                    />
+                    <CfButton
+                      tone="icon"
                       :icon="previewMaximized ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'"
                       :tip="previewMaximized ? t('common.restore') : t('common.maximize')"
                       @click="previewMaximized = !previewMaximized"
@@ -262,6 +269,14 @@
                 <div v-else-if="!previewDoc.previewable" class="preview-empty">
                   <UIcon name="i-lucide-eye-off" class="size-7 opacity-50" />
                   <p>{{ previewDoc.preview_note || t('kb.previewUnsupported') }}</p>
+                  <CfButton
+                    tone="secondary"
+                    icon="i-lucide-download"
+                    :loading="previewDownloading"
+                    @click="downloadPreviewDoc"
+                  >
+                    {{ t('kb.download') }}
+                  </CfButton>
                 </div>
                 <template v-else-if="previewMode === 'edit' && previewDoc.editable">
                   <textarea
@@ -1294,6 +1309,7 @@ const {
   updateKB,
   listDocs,
   getDoc,
+  downloadDoc,
   updateDocContent,
   updateDocLifecycle,
   uploadDoc,
@@ -1491,6 +1507,7 @@ async function savePreviewValidity() {
   }
 }
 const previewLoading = ref(false)
+const previewDownloading = ref(false)
 const previewMode = ref<'preview' | 'edit'>('preview')
 const previewEditContent = ref('')
 const previewSaving = ref(false)
@@ -1613,6 +1630,22 @@ async function doOpenDocPreview(doc: Document) {
   previewLifecycle.value = res.data.lifecycle_status || 'published'
   previewSecurity.value = res.data.security_level || 'internal'
   syncValidityFromDoc(res.data)
+}
+
+async function downloadPreviewDoc() {
+  if (!selectedKB.value || !previewDoc.value || previewDownloading.value) return
+  previewDownloading.value = true
+  try {
+    const name = previewDoc.value.file_name || previewDoc.value.name
+    const res = await downloadDoc(selectedKB.value.id, previewDoc.value.id, name)
+    if (res.error) {
+      toast.add({ title: res.error || t('kb.downloadFail'), color: 'error' })
+      return
+    }
+    toast.add({ title: t('kb.downloadOk'), color: 'success' })
+  } finally {
+    previewDownloading.value = false
+  }
 }
 
 function closeDocPreview() {
