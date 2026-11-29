@@ -88,13 +88,21 @@
           >
             {{ t('common.copy') }}
           </UButton>
-          <UButton size="sm" variant="soft" @click="openPreview(team)">
+          <UButton
+            size="sm"
+            variant="soft"
+            :disabled="!isTeamActive(team)"
+            :title="isTeamActive(team) ? t('teams.preview') : t('teams.inactiveBlocked')"
+            @click="openPreview(team)"
+          >
             {{ t('teams.preview') }}
           </UButton>
           <UButton
             size="sm"
             variant="outline"
             :loading="expandingId === team.id"
+            :disabled="!team.workflow_id && !isTeamActive(team)"
+            :title="!team.workflow_id && !isTeamActive(team) ? t('teams.inactiveBlocked') : undefined"
             @click="expandPipeline(team)"
           >
             {{ team.workflow_id ? t('teams.openPipeline') : t('teams.genPipeline') }}
@@ -105,7 +113,8 @@
             variant="ghost"
             icon="i-lucide-refresh-cw"
             :loading="expandingId === team.id"
-            :title="t('teams.regenPipelineTip')"
+            :disabled="!isTeamActive(team)"
+            :title="isTeamActive(team) ? t('teams.regenPipelineTip') : t('teams.inactiveBlocked')"
             @click="askRegenPipeline(team, 'linear')"
           >
             {{ t('teams.regenPipeline') }}
@@ -114,8 +123,8 @@
             size="sm"
             variant="outline"
             :loading="expandingParallelId === team.id"
-            :disabled="!(team.member_agent_ids || []).length"
-            :title="t('teams.genParallelHint')"
+            :disabled="!isTeamActive(team) || !(team.member_agent_ids || []).length"
+            :title="!isTeamActive(team) ? t('teams.inactiveBlocked') : t('teams.genParallelHint')"
             @click="expandParallel(team)"
           >
             {{ t('teams.genParallel') }}
@@ -200,13 +209,21 @@
                   >
                     {{ t('common.copy') }}
                   </UButton>
-                  <UButton size="sm" variant="soft" @click="openPreview(team)">
+                  <UButton
+                    size="sm"
+                    variant="soft"
+                    :disabled="!isTeamActive(team)"
+                    :title="isTeamActive(team) ? t('teams.preview') : t('teams.inactiveBlocked')"
+                    @click="openPreview(team)"
+                  >
                     {{ t('teams.preview') }}
                   </UButton>
                   <UButton
                     size="sm"
                     variant="outline"
                     :loading="expandingId === team.id"
+                    :disabled="!team.workflow_id && !isTeamActive(team)"
+                    :title="!team.workflow_id && !isTeamActive(team) ? t('teams.inactiveBlocked') : undefined"
                     @click="expandPipeline(team)"
                   >
                     {{ team.workflow_id ? t('teams.openPipeline') : t('teams.genPipeline') }}
@@ -217,7 +234,8 @@
                     variant="ghost"
                     icon="i-lucide-refresh-cw"
                     :loading="expandingId === team.id"
-                    :title="t('teams.regenPipelineTip')"
+                    :disabled="!isTeamActive(team)"
+                    :title="isTeamActive(team) ? t('teams.regenPipelineTip') : t('teams.inactiveBlocked')"
                     @click="askRegenPipeline(team, 'linear')"
                   >
                     {{ t('teams.regenPipeline') }}
@@ -226,8 +244,8 @@
                     size="sm"
                     variant="outline"
                     :loading="expandingParallelId === team.id"
-                    :disabled="!(team.member_agent_ids || []).length"
-                    :title="t('teams.genParallelHint')"
+                    :disabled="!isTeamActive(team) || !(team.member_agent_ids || []).length"
+                    :title="!isTeamActive(team) ? t('teams.inactiveBlocked') : t('teams.genParallelHint')"
                     @click="expandParallel(team)"
                   >
                     {{ t('teams.genParallel') }}
@@ -643,6 +661,12 @@ function isTeamActive(team: AgentTeam) {
   return !team.status || team.status === 'active'
 }
 
+function ensureTeamActive(team: AgentTeam): boolean {
+  if (isTeamActive(team)) return true
+  toast.add({ title: t('teams.inactiveBlocked'), color: 'warning' })
+  return false
+}
+
 function isWorkerRetry(team: AgentTeam) {
   return isConfigTruthy(team.config?.worker_retry_once)
 }
@@ -898,6 +922,7 @@ function startFreshPreview() {
 }
 
 async function openPreview(team: AgentTeam) {
+  if (!ensureTeamActive(team)) return
   previewing.value = team
   resetPreviewLocal()
   showPreview.value = true
@@ -979,11 +1004,13 @@ async function expandPipeline(team: AgentTeam) {
     await router.push(`/workflows/${team.workflow_id}`)
     return
   }
+  if (!ensureTeamActive(team)) return
   await runExpandPipeline(team, 'linear')
 }
 
 /** 并行图：已有工作流时先确认覆盖 */
 function expandParallel(team: AgentTeam) {
+  if (!ensureTeamActive(team)) return
   if (team.workflow_id) {
     askRegenPipeline(team, 'parallel')
     return
@@ -992,6 +1019,7 @@ function expandParallel(team: AgentTeam) {
 }
 
 function askRegenPipeline(team: AgentTeam, layout: 'linear' | 'parallel') {
+  if (!ensureTeamActive(team)) return
   if (expandingId.value || expandingParallelId.value || regenLoading.value) return
   regenTeam.value = team
   regenLayout.value = layout

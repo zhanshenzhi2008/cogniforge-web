@@ -418,6 +418,7 @@ export const M = {
   'teams.disable': { 'zh-CN': '停用小队', 'en-US': 'Disable team' },
   'teams.enabledOk': { 'zh-CN': '小队已启用', 'en-US': 'Team enabled' },
   'teams.disabledOk': { 'zh-CN': '小队已停用（预览与工作流不可跑）', 'en-US': 'Team disabled (preview/workflow blocked)' },
+  'teams.inactiveBlocked': { 'zh-CN': '小队已停用，请先启用', 'en-US': 'Team is disabled — enable it first' },
   'teams.editLimits': { 'zh-CN': '编辑限额', 'en-US': 'Edit limits' },
   'teams.limitsHint': { 'zh-CN': '深度默认 8、步数默认 40；触顶后整次运行失败', 'en-US': 'Default depth 8 / steps 40; run fails when exceeded' },
   'teams.limitsMeta': { 'zh-CN': '深度≤{depth} · 步数≤{steps}', 'en-US': 'depth≤{depth} · steps≤{steps}' },
