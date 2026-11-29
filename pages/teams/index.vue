@@ -13,6 +13,22 @@
       </div>
     </div>
 
+    <div v-if="!loading && teams.length > 0" class="list-toolbar">
+      <span class="list-count">{{ t('teams.count', { n: filteredTeams.length }) }}</span>
+      <UInput
+        v-model="searchQuery"
+        class="search-input"
+        icon="i-lucide-search"
+        :placeholder="t('teams.searchPh')"
+      />
+      <USelect
+        v-model="statusFilter"
+        class="status-filter"
+        :items="statusFilterOptions"
+        value-key="value"
+      />
+    </div>
+
     <div v-if="loading" class="cf-panel">
       <CfLoadingState />
     </div>
@@ -25,9 +41,12 @@
         </template>
       </CfEmptyState>
     </div>
+    <div v-else-if="filteredTeams.length === 0" class="cf-panel">
+      <CfEmptyState :icon="CF_ICONS.team" :message="t('teams.filterEmpty')" />
+    </div>
     <div v-else-if="viewMode === 'card'" class="team-grid">
       <CfResourceCard
-        v-for="team in teams"
+        v-for="team in filteredTeams"
         :key="team.id"
         :icon="CF_ICONS.team"
         :title="team.name"
@@ -147,7 +166,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="team in teams" :key="team.id">
+            <tr v-for="team in filteredTeams" :key="team.id">
               <td>
                 <div class="team-name-cell">
                   <span class="name">{{ team.name }}</span>
@@ -492,6 +511,8 @@ const expandingParallelId = ref('')
 const cloningId = ref('')
 const statusUpdatingId = ref('')
 const viewMode = ref<ViewMode>('card')
+const searchQuery = ref('')
+const statusFilter = ref<'all' | 'active' | 'inactive'>('all')
 const showLimits = ref(false)
 const limitsSaving = ref(false)
 const limitsEditing = ref<AgentTeam | null>(null)
@@ -628,6 +649,24 @@ const modeItems = computed(() => [
 const agentItems = computed(() =>
   agents.value.map(a => ({ label: a.name, value: a.id })),
 )
+
+const statusFilterOptions = computed(() => [
+  { label: t('teams.filterAll'), value: 'all' },
+  { label: t('teams.filterActive'), value: 'active' },
+  { label: t('teams.filterInactive'), value: 'inactive' },
+])
+
+const filteredTeams = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return teams.value.filter((team) => {
+    if (statusFilter.value === 'active' && !isTeamActive(team)) return false
+    if (statusFilter.value === 'inactive' && isTeamActive(team)) return false
+    if (!q) return true
+    const name = (team.name || '').toLowerCase()
+    const desc = (team.description || '').toLowerCase()
+    return name.includes(q) || desc.includes(q)
+  })
+})
 
 /** 新建：备用工人仅可选已选工人成员 */
 const createFallbackItems = computed(() => {
@@ -1105,6 +1144,24 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.list-count {
+  font-size: 13px;
+  opacity: 0.7;
+  margin-right: 4px;
+}
+.search-input {
+  width: min(240px, 100%);
+}
+.status-filter {
+  width: 140px;
 }
 .team-grid {
   display: grid;
