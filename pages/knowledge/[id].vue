@@ -1731,6 +1731,7 @@ const webEngineOptions = computed(() => [
   { label: t('kb.engineJina'), value: 'jina' },
   { label: t('kb.engineFirecrawl'), value: 'firecrawl' },
   { label: t('kb.engineBasic'), value: 'basic' },
+  { label: t('kb.engineCrawl4ai'), value: 'crawl4ai' },
 ])
 const textForm = reactive({ name: '', content: '', format: 'md' as 'md' | 'txt' })
 const uploadLoading = ref(false)

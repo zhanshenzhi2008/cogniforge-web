@@ -132,7 +132,7 @@ export interface CreateTextDocInput extends ParseOptions {
 export interface CreateURLDocInput extends ParseOptions {
   url: string
   name?: string
-  /** auto | jina | firecrawl | basic */
+  /** auto | jina | firecrawl | basic | crawl4ai */
   engine?: string
 }
 

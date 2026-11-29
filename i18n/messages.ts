@@ -2042,6 +2042,7 @@ export const M = {
   'kb.engineJina': { 'zh-CN': 'Jina Reader', 'en-US': 'Jina Reader' },
   'kb.engineFirecrawl': { 'zh-CN': 'Firecrawl', 'en-US': 'Firecrawl' },
   'kb.engineBasic': { 'zh-CN': '简易抓取', 'en-US': 'Basic fetch' },
+  'kb.engineCrawl4ai': { 'zh-CN': 'Crawl4AI（需爬虫服务）', 'en-US': 'Crawl4AI (needs crawl service)' },
   'kb.sourceTextHint': {
     'zh-CN': '直接粘贴 Markdown 或纯文本，保存为文档后再分段入库。可添加多条。',
     'en-US': 'Paste Markdown or plain text; it becomes a document for chunking. You can add several.',
