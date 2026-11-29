@@ -13,8 +13,20 @@
       </div>
     </div>
 
-    <div class="list-toolbar">
-      <span class="list-count">{{ t('flows.count', { n: workflows.length }) }}</span>
+    <div v-if="!loading && workflows.length > 0" class="list-toolbar">
+      <span class="list-count">{{ t('flows.count', { n: filteredWorkflows.length }) }}</span>
+      <UInput
+        v-model="searchQuery"
+        class="search-input"
+        icon="i-lucide-search"
+        :placeholder="t('flows.searchPh')"
+      />
+      <USelect
+        v-model="statusFilter"
+        class="status-filter"
+        :items="statusFilterOptions"
+        value-key="value"
+      />
       <span class="list-hint">{{ t('flows.hint') }}</span>
     </div>
 
@@ -24,10 +36,15 @@
       :icon="CF_ICONS.workflow"
       :message="t('flows.empty')"
     />
+    <CfEmptyState
+      v-else-if="filteredWorkflows.length === 0"
+      :icon="CF_ICONS.workflow"
+      :message="t('flows.filterEmpty')"
+    />
 
     <div v-else-if="viewMode === 'card'" class="flow-grid">
       <CfResourceCard
-        v-for="workflow in workflows"
+        v-for="workflow in filteredWorkflows"
         :key="workflow.id"
         :icon="CF_ICONS.workflow"
         :title="workflow.name"
@@ -89,7 +106,7 @@
           </thead>
           <tbody>
             <tr
-              v-for="workflow in workflows"
+              v-for="workflow in filteredWorkflows"
               :key="workflow.id"
               :title="t('flows.hint')"
               @dblclick="openCanvas(workflow)"
@@ -219,13 +236,15 @@ const { t, d } = useLocale()
 const { list, create, remove, clone, execute } = useWorkflows()
 const cloningId = ref('')
 const viewMode = ref<ViewMode>('card')
+const searchQuery = ref('')
+const statusFilter = ref<'all' | 'draft' | 'published' | 'archived'>('all')
 
 const openSmokeTest = () => {
   navigateTo(`/workflows/${CANVAS_SMOKE_ID}`)
 }
 
 const openFirstWorkflow = () => {
-  const id = workflows.value[0]?.id
+  const id = filteredWorkflows.value[0]?.id || workflows.value[0]?.id
   if (!id) {
     toast.add({ title: t('flows.listEmpty'), color: 'warning' })
     return
@@ -262,6 +281,24 @@ function statusText(status: string) {
   }
   return status
 }
+
+const statusFilterOptions = computed(() => [
+  { label: t('flows.filterAll'), value: 'all' },
+  { label: t('status.draft'), value: 'draft' },
+  { label: t('status.published'), value: 'published' },
+  { label: t('status.archived'), value: 'archived' },
+])
+
+const filteredWorkflows = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return workflows.value.filter((wf) => {
+    if (statusFilter.value !== 'all' && (wf.status || 'draft') !== statusFilter.value) return false
+    if (!q) return true
+    const name = (wf.name || '').toLowerCase()
+    const desc = (wf.description || '').toLowerCase()
+    return name.includes(q) || desc.includes(q)
+  })
+})
 
 function validate() {
   errors.name = form.name.trim() ? '' : t('common.nameRequired')
@@ -374,6 +411,22 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.search-input {
+  width: min(240px, 100%);
+}
+
+.status-filter {
+  width: 140px;
 }
 
 .flow-grid {
