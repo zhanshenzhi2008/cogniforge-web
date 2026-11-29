@@ -4174,16 +4174,21 @@ const handleExecute = async () => {
   }
 }
 
-const applyLocalStreamProgress = (nodeId: string, message: string) => {
+const applyLocalStreamProgress = (nodeId: string, message: string, mode: 'replace' | 'append' = 'replace') => {
   if (!nodeId || !message) return
   nodes.value = nodes.value.map((n) => {
     if (n.id !== nodeId) return n
     const base = (n.class || '').split(' ').filter((c: string) => !c.startsWith('run-'))
     base.push('run-running')
+    const prev = String(n.data?.streamProgress || '')
+    // delta 追加原文；progress 摘要整段替换（避免和逐字叠在一起）
+    const streamProgress = mode === 'append'
+      ? (prev.startsWith('streaming…') ? message : prev + message)
+      : message
     return {
       ...n,
       class: base.filter(Boolean).join(' '),
-      data: { ...(n.data || {}), streamProgress: message },
+      data: { ...(n.data || {}), streamProgress },
     }
   })
 }
@@ -4248,10 +4253,22 @@ const startExecutionPoll = (executionId: string) => {
         },
         {
           onEvent: (ev) => {
+            if (ev.event === 'delta') {
+              try {
+                const p = JSON.parse(ev.data) as { node_id?: string; message?: string }
+                if (p.node_id && p.message) applyLocalStreamProgress(p.node_id, p.message, 'append')
+              } catch { /* ignore */ }
+              return false
+            }
             if (ev.event === 'progress') {
               try {
                 const p = JSON.parse(ev.data) as { node_id?: string; message?: string }
-                if (p.node_id && p.message) applyLocalStreamProgress(p.node_id, p.message)
+                // 已有逐字内容时忽略摘要，避免冲掉 delta
+                if (p.node_id && p.message) {
+                  const cur = nodes.value.find(n => n.id === p.node_id)?.data?.streamProgress
+                  if (cur && !String(cur).startsWith('streaming…')) return false
+                  applyLocalStreamProgress(p.node_id, p.message, 'replace')
+                }
               } catch { /* ignore */ }
               return false
             }
