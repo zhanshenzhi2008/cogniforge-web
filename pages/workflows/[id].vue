@@ -100,7 +100,7 @@
         <CfButton
           tone="icon"
           icon="i-lucide-save"
-          :disabled="isSmokeTest"
+          :disabled="isSmokeTest || !canvasDirty"
           :loading="saving"
           @click="handleSave"
         >
@@ -3995,6 +3995,7 @@ const handleSave = async () => {
     toast.add({ title: t('editor.noSaveOnTest'), color: 'info' })
     return
   }
+  if (!canvasDirty.value) return
   if (!ensureBindConfigured()) return
   if (!ensureTeamsActive()) return
   if (!ensureHasTerminalNodes()) return
