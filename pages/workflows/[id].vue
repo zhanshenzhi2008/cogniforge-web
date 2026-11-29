@@ -3442,7 +3442,26 @@ function findUnboundBindNodes(): { id: string, label: string, kind: string, self
   return out
 }
 
+/** 绑定了已停用小队的 team 节点（模板变量跳过） */
+function findInactiveTeamNodes(): { id: string, label: string, teamName: string }[] {
+  const out: { id: string, label: string, teamName: string }[] = []
+  for (const n of nodes.value) {
+    if (String(n.type || '') !== 'team') continue
+    const tid = String(n.data?.teamId || n.data?.team_id || '').trim()
+    if (!tid || tid.includes('{{')) continue
+    const meta = teamStatusById.value[tid]
+    if (!meta || meta.active) continue
+    out.push({
+      id: n.id,
+      label: String(n.data?.label || getNodeLabel('team')),
+      teamName: meta.name || tid,
+    })
+  }
+  return out
+}
+
 const unboundBindCount = computed(() => findUnboundBindNodes().length)
+const inactiveTeamCount = computed(() => findInactiveTeamNodes().length)
 const unreachableCount = computed(
   () => findUnreachableNodes(nodes.value, edges.value).length,
 )
@@ -3482,6 +3501,17 @@ const graphIssues = computed((): GraphIssueChip[] => {
       tip: t('editor.unboundChipTip'),
       count: unboundBindCount.value,
       focus: focusFirstUnboundNode,
+    })
+  }
+  if (inactiveTeamCount.value > 0) {
+    items.push({
+      key: 'inactive-team',
+      icon: 'i-lucide-user-x',
+      chipClass: 'unbound-chip--inactive-team',
+      label: t('editor.inactiveTeamChip', { n: inactiveTeamCount.value }),
+      tip: t('editor.inactiveTeamChipTip'),
+      count: inactiveTeamCount.value,
+      focus: focusFirstInactiveTeamNode,
     })
   }
   if (unreachableCount.value > 0) {
@@ -3621,6 +3651,19 @@ function focusFirstUnboundNode() {
   }
 }
 
+/** 顶栏芯片：打开第一个绑定停用小队的节点 */
+function focusFirstInactiveTeamNode() {
+  const bad = findInactiveTeamNodes()
+  if (!bad.length) return
+  const first = bad[0]!
+  const node = nodes.value.find(n => n.id === first.id)
+  if (node) {
+    selectedNode.value = node
+    configDrawer.value = true
+    handleNodeClick({ node })
+  }
+}
+
 /** 顶栏芯片：打开第一个从 start 不可达的节点 */
 function focusFirstUnreachableNode() {
   const orphan = findUnreachableNodes(nodes.value, edges.value)
@@ -3715,6 +3758,22 @@ function ensureBindConfigured(): boolean {
     color: 'warning',
   })
   focusFirstUnboundNode()
+  return false
+}
+
+/** 绑定了停用小队则拦截保存/试跑 */
+function ensureTeamsActive(): boolean {
+  const bad = findInactiveTeamNodes()
+  if (!bad.length) return true
+  const first = bad[0]!
+  toast.add({
+    title: t('editor.inactiveTeamRequired', { name: first.label, team: first.teamName }),
+    description: bad.length > 1
+      ? t('editor.inactiveTeamRequiredMore', { n: bad.length - 1 })
+      : undefined,
+    color: 'warning',
+  })
+  focusFirstInactiveTeamNode()
   return false
 }
 
@@ -3830,6 +3889,7 @@ const handleSave = async () => {
     return
   }
   if (!ensureBindConfigured()) return
+  if (!ensureTeamsActive()) return
   if (!ensureHasTerminalNodes()) return
   if (!ensureSingleStartNode()) return
   if (!ensureNoEndOutgoing()) return
@@ -3977,6 +4037,7 @@ const handleExecute = async () => {
     return
   }
   if (!ensureBindConfigured()) return
+  if (!ensureTeamsActive()) return
   if (!ensureHasTerminalNodes()) return
   if (!ensureSingleStartNode()) return
   if (!ensureNoEndOutgoing()) return
@@ -4166,6 +4227,7 @@ const startDebug = async (startFromNode?: string) => {
     return
   }
   if (!ensureBindConfigured()) return
+  if (!ensureTeamsActive()) return
   if (!ensureHasTerminalNodes()) return
   if (!ensureSingleStartNode()) return
   if (!ensureNoEndOutgoing()) return
@@ -4808,6 +4870,16 @@ onMounted(() => {
 }
 
 .unbound-chip:hover {
+  background: #fef3c7;
+}
+
+.unbound-chip--inactive-team {
+  border-color: #d97706;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.unbound-chip--inactive-team:hover {
   background: #fef3c7;
 }
 

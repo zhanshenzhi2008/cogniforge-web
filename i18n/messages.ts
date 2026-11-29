@@ -1655,8 +1655,8 @@ export const M = {
     'en-US': 'Top outlet = true, bottom = false; edges are labeled too',
   },
   'editor.connectHint': {
-    'zh-CN': '从节点边缘圆点拖出连线，指向目标节点',
-    'en-US': 'Drag from a node port to another node to connect',
+    'zh-CN': '从节点右侧（条件用上/下）圆点按住拖到目标节点松开即可连线；单击节点打开设置。',
+    'en-US': 'Drag from the right-side dot (top/bottom on condition) onto a target node; click a node to open settings.',
   },
   'editor.debugInputFromStart': {
     'zh-CN': '按开始节点的变量填写；也可展开下方 JSON',
@@ -1675,6 +1675,19 @@ export const M = {
   'editor.teamInactiveWarn': {
     'zh-CN': '当前绑定的「{name}」已停用，运行会失败',
     'en-US': 'Bound team “{name}” is disabled; runs will fail',
+  },
+  'editor.inactiveTeamChip': { 'zh-CN': '{n} 个停用小队', 'en-US': '{n} disabled team(s)' },
+  'editor.inactiveTeamChipTip': {
+    'zh-CN': '小队节点绑了已停用小队，运行会失败；点此打开',
+    'en-US': 'Team node bound to a disabled team; click to open',
+  },
+  'editor.inactiveTeamRequired': {
+    'zh-CN': '「{name}」绑定的小队「{team}」已停用',
+    'en-US': '“{name}” is bound to disabled team “{team}”',
+  },
+  'editor.inactiveTeamRequiredMore': {
+    'zh-CN': '另有 {n} 个节点也绑了停用小队',
+    'en-US': '{n} more node(s) also use disabled teams',
   },
   'editor.teamPickHint': { 'zh-CN': '运行时由主管分派或交接；等同竞品的多智能体 / Crew 节点', 'en-US': 'Runs as supervisor/handoff; like multi-agent / Crew nodes elsewhere' },
   'editor.teamIdTemplatePh': {
