@@ -1122,6 +1122,7 @@
             tone="danger"
             icon="i-lucide-trash-2"
             :disabled="!selectedNode"
+            :tip="t('editor.deleteSelectionTip')"
             @click="handleDeleteNode"
           >
             {{ t('editor.deleteNode') }}
@@ -2654,7 +2655,24 @@ const handleSaveBasic = async () => {
 }
 
 const handleNodesChange = (changes: any[]) => {
+  const removeIds = changes.filter(c => c.type === 'remove').map(c => String(c.id))
+  if (removeIds.length) {
+    checkpointGraph()
+    const idSet = new Set(removeIds)
+    nodes.value = nodes.value.filter(n => !idSet.has(n.id))
+    edges.value = edges.value.filter(e => !idSet.has(e.source) && !idSet.has(e.target))
+    if (selectedNode.value && idSet.has(selectedNode.value.id)) {
+      selectedNode.value = null
+      configDrawer.value = false
+    }
+    toast.add({ title: t('editor.nodeDeleted'), color: 'success' })
+  }
   for (const change of changes) {
+    if (change.type === 'select') {
+      const node = nodes.value.find(n => n.id === change.id)
+      if (node) node.selected = !!change.selected
+      continue
+    }
     if (change.type !== 'position' || !change.position) continue
     if (change.dragging === true) {
       checkpointDragStart()
@@ -2669,12 +2687,17 @@ const handleNodesChange = (changes: any[]) => {
 }
 
 const handleEdgesChange = (changes: any[]) => {
-  const removing = changes.some(c => c.type === 'remove')
-  if (removing) checkpointGraph()
+  const toRemove = changes.filter(c =>
+    c.type === 'remove' && edges.value.some(e => e.id === c.id),
+  )
+  if (toRemove.length) checkpointGraph()
+  for (const change of toRemove) {
+    edges.value = edges.value.filter(e => e.id !== change.id)
+  }
   for (const change of changes) {
-    if (change.type === 'remove') {
-      edges.value = edges.value.filter(e => e.id !== change.id)
-    }
+    if (change.type !== 'select') continue
+    const edge = edges.value.find(e => e.id === change.id)
+    if (edge) edge.selected = !!change.selected
   }
 }
 

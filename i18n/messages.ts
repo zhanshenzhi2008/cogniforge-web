@@ -1428,6 +1428,7 @@ export const M = {
   'editor.variable': { 'zh-CN': '变量名', 'en-US': 'Variable' },
   'editor.variablePh': { 'zh-CN': '变量名称...', 'en-US': 'Variable name…' },
   'editor.deleteNode': { 'zh-CN': '删除节点', 'en-US': 'Delete node' },
+  'editor.deleteSelectionTip': { 'zh-CN': '选中后按 Delete / Backspace 也可删除', 'en-US': 'Press Delete / Backspace to remove selection' },
   'editor.newName': { 'zh-CN': '新工作流', 'en-US': 'New flow' },
   'editor.missingId': { 'zh-CN': '缺少工作流 ID', 'en-US': 'Missing flow ID' },
   'editor.smokeName': { 'zh-CN': '画布渲染测试（不调接口）', 'en-US': 'Canvas render test (no API)' },
