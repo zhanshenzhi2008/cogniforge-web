@@ -13,6 +13,22 @@
       </div>
     </div>
 
+    <div v-if="!loading && teams.length > 0" class="list-toolbar">
+      <span class="list-count">{{ t('teams.count', { n: filteredTeams.length }) }}</span>
+      <UInput
+        v-model="searchQuery"
+        class="search-input"
+        icon="i-lucide-search"
+        :placeholder="t('teams.searchPh')"
+      />
+      <USelect
+        v-model="statusFilter"
+        class="status-filter"
+        :items="statusFilterOptions"
+        value-key="value"
+      />
+    </div>
+
     <div v-if="loading" class="cf-panel">
       <CfLoadingState />
     </div>
@@ -25,9 +41,12 @@
         </template>
       </CfEmptyState>
     </div>
+    <div v-else-if="filteredTeams.length === 0" class="cf-panel">
+      <CfEmptyState :icon="CF_ICONS.team" :message="t('teams.filterEmpty')" />
+    </div>
     <div v-else-if="viewMode === 'card'" class="team-grid">
       <CfResourceCard
-        v-for="team in teams"
+        v-for="team in filteredTeams"
         :key="team.id"
         :icon="CF_ICONS.team"
         :title="team.name"
@@ -38,6 +57,13 @@
         <template #badges>
           <UBadge variant="subtle" color="neutral" size="sm">{{ modeLabel(team.mode) }}</UBadge>
           <UBadge
+            size="sm"
+            variant="subtle"
+            :color="isTeamActive(team) ? 'success' : 'neutral'"
+          >
+            {{ isTeamActive(team) ? t('common.enabled') : t('common.disabled') }}
+          </UBadge>
+          <UBadge
             v-if="isWorkerRetry(team)"
             variant="subtle"
             color="warning"
@@ -46,18 +72,56 @@
           >
             {{ t('teams.workerRetryBadge') }}
           </UBadge>
+          <UBadge
+            v-if="isWorkerAutoHandoff(team)"
+            variant="subtle"
+            color="info"
+            size="sm"
+            :title="t('teams.workerHandoffHint')"
+          >
+            {{ t('teams.workerHandoffBadge') }}
+          </UBadge>
         </template>
         <template #actions>
+          <UButton
+            size="sm"
+            variant="ghost"
+            :loading="statusUpdatingId === team.id"
+            :title="isTeamActive(team) ? t('teams.disable') : t('teams.enable')"
+            @click="toggleTeamStatus(team)"
+          >
+            {{ isTeamActive(team) ? t('common.disabled') : t('common.enabled') }}
+          </UButton>
+          <UButton size="sm" variant="ghost" :title="t('teams.edit')" @click="openEdit(team)">
+            {{ t('common.edit') }}
+          </UButton>
           <UButton size="sm" variant="ghost" :title="t('teams.editLimits')" @click="openLimits(team)">
             {{ t('teams.limits') }}
           </UButton>
-          <UButton size="sm" variant="soft" @click="openPreview(team)">
+          <UButton
+            size="sm"
+            variant="ghost"
+            :title="t('teams.clone')"
+            :loading="cloningId === team.id"
+            @click="cloneTeam(team)"
+          >
+            {{ t('common.copy') }}
+          </UButton>
+          <UButton
+            size="sm"
+            variant="soft"
+            :disabled="!isTeamActive(team)"
+            :title="isTeamActive(team) ? t('teams.preview') : t('teams.inactiveBlocked')"
+            @click="openPreview(team)"
+          >
             {{ t('teams.preview') }}
           </UButton>
           <UButton
             size="sm"
             variant="outline"
             :loading="expandingId === team.id"
+            :disabled="!team.workflow_id && !isTeamActive(team)"
+            :title="!team.workflow_id && !isTeamActive(team) ? t('teams.inactiveBlocked') : undefined"
             @click="expandPipeline(team)"
           >
             {{ team.workflow_id ? t('teams.openPipeline') : t('teams.genPipeline') }}
@@ -68,7 +132,8 @@
             variant="ghost"
             icon="i-lucide-refresh-cw"
             :loading="expandingId === team.id"
-            :title="t('teams.regenPipelineTip')"
+            :disabled="!isTeamActive(team)"
+            :title="isTeamActive(team) ? t('teams.regenPipelineTip') : t('teams.inactiveBlocked')"
             @click="askRegenPipeline(team, 'linear')"
           >
             {{ t('teams.regenPipeline') }}
@@ -77,8 +142,8 @@
             size="sm"
             variant="outline"
             :loading="expandingParallelId === team.id"
-            :disabled="!(team.member_agent_ids || []).length"
-            :title="t('teams.genParallelHint')"
+            :disabled="!isTeamActive(team) || !(team.member_agent_ids || []).length"
+            :title="!isTeamActive(team) ? t('teams.inactiveBlocked') : t('teams.genParallelHint')"
             @click="expandParallel(team)"
           >
             {{ t('teams.genParallel') }}
@@ -101,7 +166,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="team in teams" :key="team.id">
+            <tr v-for="team in filteredTeams" :key="team.id">
               <td>
                 <div class="team-name-cell">
                   <span class="name">{{ team.name }}</span>
@@ -112,6 +177,13 @@
                 <div class="team-mode-cell">
                   <UBadge variant="subtle" color="neutral" size="sm">{{ modeLabel(team.mode) }}</UBadge>
                   <UBadge
+                    size="sm"
+                    variant="subtle"
+                    :color="isTeamActive(team) ? 'success' : 'neutral'"
+                  >
+                    {{ isTeamActive(team) ? t('common.enabled') : t('common.disabled') }}
+                  </UBadge>
+                  <UBadge
                     v-if="isWorkerRetry(team)"
                     variant="subtle"
                     color="warning"
@@ -119,21 +191,58 @@
                   >
                     {{ t('teams.workerRetryBadge') }}
                   </UBadge>
+                  <UBadge
+                    v-if="isWorkerAutoHandoff(team)"
+                    variant="subtle"
+                    color="info"
+                    size="sm"
+                  >
+                    {{ t('teams.workerHandoffBadge') }}
+                  </UBadge>
                 </div>
               </td>
               <td class="cf-muted">{{ team.description || '—' }}</td>
               <td>
                 <div class="team-list-actions">
+                  <UButton
+                    size="sm"
+                    variant="ghost"
+                    :loading="statusUpdatingId === team.id"
+                    :title="isTeamActive(team) ? t('teams.disable') : t('teams.enable')"
+                    @click="toggleTeamStatus(team)"
+                  >
+                    {{ isTeamActive(team) ? t('common.disabled') : t('common.enabled') }}
+                  </UButton>
+                  <UButton size="sm" variant="ghost" :title="t('teams.edit')" @click="openEdit(team)">
+                    {{ t('common.edit') }}
+                  </UButton>
                   <UButton size="sm" variant="ghost" :title="t('teams.editLimits')" @click="openLimits(team)">
                     {{ t('teams.limits') }}
                   </UButton>
-                  <UButton size="sm" variant="soft" @click="openPreview(team)">
+                  <UButton
+                    size="sm"
+                    variant="ghost"
+                    :title="t('teams.clone')"
+                    :loading="cloningId === team.id"
+                    @click="cloneTeam(team)"
+                  >
+                    {{ t('common.copy') }}
+                  </UButton>
+                  <UButton
+                    size="sm"
+                    variant="soft"
+                    :disabled="!isTeamActive(team)"
+                    :title="isTeamActive(team) ? t('teams.preview') : t('teams.inactiveBlocked')"
+                    @click="openPreview(team)"
+                  >
                     {{ t('teams.preview') }}
                   </UButton>
                   <UButton
                     size="sm"
                     variant="outline"
                     :loading="expandingId === team.id"
+                    :disabled="!team.workflow_id && !isTeamActive(team)"
+                    :title="!team.workflow_id && !isTeamActive(team) ? t('teams.inactiveBlocked') : undefined"
                     @click="expandPipeline(team)"
                   >
                     {{ team.workflow_id ? t('teams.openPipeline') : t('teams.genPipeline') }}
@@ -144,7 +253,8 @@
                     variant="ghost"
                     icon="i-lucide-refresh-cw"
                     :loading="expandingId === team.id"
-                    :title="t('teams.regenPipelineTip')"
+                    :disabled="!isTeamActive(team)"
+                    :title="isTeamActive(team) ? t('teams.regenPipelineTip') : t('teams.inactiveBlocked')"
                     @click="askRegenPipeline(team, 'linear')"
                   >
                     {{ t('teams.regenPipeline') }}
@@ -153,8 +263,8 @@
                     size="sm"
                     variant="outline"
                     :loading="expandingParallelId === team.id"
-                    :disabled="!(team.member_agent_ids || []).length"
-                    :title="t('teams.genParallelHint')"
+                    :disabled="!isTeamActive(team) || !(team.member_agent_ids || []).length"
+                    :title="!isTeamActive(team) ? t('teams.inactiveBlocked') : t('teams.genParallelHint')"
                     @click="expandParallel(team)"
                   >
                     {{ t('teams.genParallel') }}
@@ -208,9 +318,55 @@
             :label="t('teams.workerRetry')"
           />
           <p class="text-xs opacity-65">{{ t('teams.workerRetryHint') }}</p>
+          <UCheckbox
+            v-model="form.worker_auto_handoff"
+            :label="t('teams.workerHandoff')"
+          />
+          <p class="text-xs opacity-65">{{ t('teams.workerHandoffHint') }}</p>
+          <UFormField v-if="form.worker_auto_handoff" :label="t('teams.workerFallbackIds')">
+            <USelect
+              v-model="form.worker_fallback_agent_ids"
+              :items="createFallbackItems"
+              multiple
+              class="w-full"
+              :placeholder="t('teams.workerFallbackIdsPh')"
+            />
+          </UFormField>
           <div class="flex justify-end gap-2 pt-2">
             <UButton variant="ghost" @click="showCreate = false">{{ t('common.cancel') }}</UButton>
             <UButton color="primary" :loading="creating" @click="submitCreate">{{ t('common.create') }}</UButton>
+          </div>
+        </div>
+      </template>
+    </UModal>
+
+    <UModal v-model:open="showEdit">
+      <template #content>
+        <div class="p-4 space-y-3 min-w-[320px]">
+          <h2 class="text-base font-semibold">{{ t('teams.edit') }} · {{ editEditing?.name }}</h2>
+          <UFormField :label="t('common.name')">
+            <UInput v-model="editForm.name" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('teams.mode')">
+            <USelect v-model="editForm.mode" :items="modeItems" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('teams.supervisor')">
+            <USelect v-model="editForm.supervisor_agent_id" :items="agentItems" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('teams.workerAgents')">
+            <USelect
+              v-model="editForm.member_agent_ids"
+              :items="agentItems"
+              multiple
+              class="w-full"
+            />
+          </UFormField>
+          <UFormField :label="t('common.description')">
+            <UTextarea v-model="editForm.description" :rows="2" class="w-full" />
+          </UFormField>
+          <div class="flex justify-end gap-2 pt-2">
+            <UButton variant="ghost" @click="showEdit = false">{{ t('common.cancel') }}</UButton>
+            <UButton color="primary" :loading="editSaving" @click="saveEdit">{{ t('common.save') }}</UButton>
           </div>
         </div>
       </template>
@@ -233,6 +389,20 @@
             v-model="limitsForm.worker_retry_once"
             :label="t('teams.workerRetry')"
           />
+          <UCheckbox
+            v-model="limitsForm.worker_auto_handoff"
+            :label="t('teams.workerHandoff')"
+          />
+          <p class="text-xs opacity-65">{{ t('teams.workerHandoffHint') }}</p>
+          <UFormField v-if="limitsForm.worker_auto_handoff" :label="t('teams.workerFallbackIds')">
+            <USelect
+              v-model="limitsForm.worker_fallback_agent_ids"
+              :items="limitsFallbackItems"
+              multiple
+              class="w-full"
+              :placeholder="t('teams.workerFallbackIdsPh')"
+            />
+          </UFormField>
           <div class="flex justify-end gap-2 pt-2">
             <UButton variant="ghost" @click="showLimits = false">{{ t('common.cancel') }}</UButton>
             <UButton color="primary" :loading="limitsSaving" @click="saveLimits">{{ t('common.save') }}</UButton>
@@ -250,8 +420,23 @@
               {{ t('teams.newChat') }}
             </UButton>
           </div>
+          <UFormField :label="t('teams.previewGoal')">
+            <UInput
+              v-model="previewGoal"
+              class="w-full"
+              :placeholder="t('teams.previewGoalPh')"
+              :disabled="previewBusy"
+            />
+          </UFormField>
           <p v-if="lastRunState?.active_agent_id" class="text-xs opacity-80">
-            {{ t('teams.activeAgent', { id: lastRunState.active_agent_id }) }}
+            {{ t('teams.activeAgent', { id: agentLabel(lastRunState.active_agent_id) }) }}
+            <template v-if="previewUsageText"> · {{ previewUsageText }}</template>
+          </p>
+          <p v-else-if="previewUsageText" class="text-xs opacity-80">
+            {{ previewUsageText }}
+          </p>
+          <p v-if="lastHandoffHint" class="text-xs text-sky-600 dark:text-sky-400">
+            {{ lastHandoffHint }}
           </p>
           <p v-if="lastFailHint" class="text-xs text-amber-600 dark:text-amber-400">
             {{ lastFailHint }}
@@ -323,7 +508,11 @@ const { list: listAgents } = useAgents()
 const { list: listConversations, get: getConversation } = useConversations()
 const expandingId = ref('')
 const expandingParallelId = ref('')
+const cloningId = ref('')
+const statusUpdatingId = ref('')
 const viewMode = ref<ViewMode>('card')
+const searchQuery = ref('')
+const statusFilter = ref<'all' | 'active' | 'inactive'>('all')
 const showLimits = ref(false)
 const limitsSaving = ref(false)
 const limitsEditing = ref<AgentTeam | null>(null)
@@ -331,6 +520,18 @@ const limitsForm = reactive({
   max_depth: 8,
   max_steps: 40,
   worker_retry_once: false,
+  worker_auto_handoff: false,
+  worker_fallback_agent_ids: [] as string[],
+})
+const showEdit = ref(false)
+const editSaving = ref(false)
+const editEditing = ref<AgentTeam | null>(null)
+const editForm = reactive({
+  name: '',
+  description: '',
+  mode: 'supervisor' as TeamMode,
+  supervisor_agent_id: '',
+  member_agent_ids: [] as string[],
 })
 
 type PreviewMsg = { role: string, content: string, agentId?: string, failed?: boolean }
@@ -349,7 +550,23 @@ const previewMsgs = ref<PreviewMsg[]>([])
 const previewConversationId = ref('')
 const lastRunState = ref<TeamRunState | null>(null)
 const lastFailHint = ref('')
+const lastHandoffHint = ref('')
+const previewGoal = ref('')
 const deleteVisible = ref(false)
+
+const previewUsageText = computed(() => {
+  const rs = lastRunState.value
+  if (!rs) return ''
+  const steps = typeof rs.step_count === 'number' ? rs.step_count : 0
+  const maxSteps = typeof rs.max_steps === 'number' && rs.max_steps > 0
+    ? rs.max_steps
+    : configInt(previewing.value || { config: {} } as AgentTeam, 'max_steps', 40)
+  const depth = (rs.delegate_history?.length || 0) + (rs.handoff_history?.length || 0)
+  const maxDepth = typeof rs.max_depth === 'number' && rs.max_depth > 0
+    ? rs.max_depth
+    : configInt(previewing.value || { config: {} } as AgentTeam, 'max_depth', 8)
+  return t('teams.previewUsage', { steps, maxSteps, depth, maxDepth })
+})
 const deletingLoading = ref(false)
 const deleting = ref<AgentTeam | null>(null)
 const regenVisible = ref(false)
@@ -362,6 +579,11 @@ const regenConfirmMessage = computed(() => {
     ? t('teams.regenParallelConfirm', { name })
     : t('teams.regenPipelineConfirm', { name })
 })
+
+function agentLabel(id?: string) {
+  if (!id) return ''
+  return agents.value.find(a => a.id === id)?.name || id
+}
 
 function failHintFromRunState(rs: TeamRunState | null | undefined): string {
   if (!rs) return ''
@@ -377,6 +599,34 @@ function failHintFromRunState(rs: TeamRunState | null | undefined): string {
   return ''
 }
 
+/** 最近一次自动换人成功提示（result_summary 前缀或 scratchpad） */
+function handoffHintFromRunState(rs: TeamRunState | null | undefined): string {
+  if (!rs) return ''
+  const hist = rs.delegate_history || []
+  for (let i = hist.length - 1; i >= 0; i--) {
+    const s = hist[i]?.result_summary || ''
+    const m = s.match(/^\[自动换人→([^\]]+)\]/)
+    if (m) {
+      const toId = m[1]
+      const fromId = String(rs.scratchpad?.[`last_delegate_fallback_from_${toId}`] || '')
+      return t('teams.workerHandoffDone', {
+        from: agentLabel(fromId) || fromId || '—',
+        to: agentLabel(toId) || toId,
+      })
+    }
+  }
+  const pad = rs.scratchpad || {}
+  for (const [k, v] of Object.entries(pad)) {
+    if (!k.startsWith('last_delegate_fallback_from_') || typeof v !== 'string' || !v) continue
+    const toId = k.slice('last_delegate_fallback_from_'.length)
+    return t('teams.workerHandoffDone', {
+      from: agentLabel(v) || v,
+      to: agentLabel(toId) || toId,
+    })
+  }
+  return ''
+}
+
 const form = reactive({
   name: '',
   description: '',
@@ -386,6 +636,8 @@ const form = reactive({
   max_depth: 8,
   max_steps: 40,
   worker_retry_once: false,
+  worker_auto_handoff: false,
+  worker_fallback_agent_ids: [] as string[],
 })
 
 const modeItems = computed(() => [
@@ -397,6 +649,36 @@ const modeItems = computed(() => [
 const agentItems = computed(() =>
   agents.value.map(a => ({ label: a.name, value: a.id })),
 )
+
+const statusFilterOptions = computed(() => [
+  { label: t('teams.filterAll'), value: 'all' },
+  { label: t('teams.filterActive'), value: 'active' },
+  { label: t('teams.filterInactive'), value: 'inactive' },
+])
+
+const filteredTeams = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return teams.value.filter((team) => {
+    if (statusFilter.value === 'active' && !isTeamActive(team)) return false
+    if (statusFilter.value === 'inactive' && isTeamActive(team)) return false
+    if (!q) return true
+    const name = (team.name || '').toLowerCase()
+    const desc = (team.description || '').toLowerCase()
+    return name.includes(q) || desc.includes(q)
+  })
+})
+
+/** 新建：备用工人仅可选已选工人成员 */
+const createFallbackItems = computed(() => {
+  const allowed = new Set(form.member_agent_ids || [])
+  return agentItems.value.filter(a => allowed.has(a.value))
+})
+
+/** 限额：备用工人仅可选该小队成员 */
+const limitsFallbackItems = computed(() => {
+  const allowed = new Set(limitsEditing.value?.member_agent_ids || [])
+  return agentItems.value.filter(a => allowed.has(a.value))
+})
 
 function modeLabel(mode: string) {
   if (mode === 'pipeline') return t('teams.modePipeline')
@@ -410,9 +692,37 @@ function configInt(team: AgentTeam, key: string, fallback: number) {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback
 }
 
-function isWorkerRetry(team: AgentTeam) {
-  const v = team.config?.worker_retry_once
+function isConfigTruthy(v: unknown) {
   return v === true || v === 'true' || v === 1 || v === '1'
+}
+
+function isTeamActive(team: AgentTeam) {
+  return !team.status || team.status === 'active'
+}
+
+function ensureTeamActive(team: AgentTeam): boolean {
+  if (isTeamActive(team)) return true
+  toast.add({ title: t('teams.inactiveBlocked'), color: 'warning' })
+  return false
+}
+
+function isWorkerRetry(team: AgentTeam) {
+  return isConfigTruthy(team.config?.worker_retry_once)
+}
+
+function isWorkerAutoHandoff(team: AgentTeam) {
+  return isConfigTruthy(team.config?.worker_auto_handoff)
+}
+
+function fallbackIdsList(team: AgentTeam): string[] {
+  const v = team.config?.worker_fallback_agent_ids
+  const members = new Set(team.member_agent_ids || [])
+  let raw: string[] = []
+  if (Array.isArray(v)) raw = v.map(String).map(s => s.trim()).filter(Boolean)
+  else if (typeof v === 'string') {
+    raw = v.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean)
+  }
+  return raw.filter(id => members.has(id))
 }
 
 function memberMeta(team: AgentTeam) {
@@ -434,11 +744,115 @@ function clampLimit(n: number, min: number, max: number, fallback: number) {
   return Math.min(max, Math.max(min, Math.floor(v)))
 }
 
+function openEdit(team: AgentTeam) {
+  editEditing.value = team
+  editForm.name = team.name || ''
+  editForm.description = team.description || ''
+  editForm.mode = (team.mode || 'supervisor') as TeamMode
+  editForm.supervisor_agent_id = team.supervisor_agent_id || ''
+  editForm.member_agent_ids = [...(team.member_agent_ids || [])]
+  showEdit.value = true
+}
+
+async function saveEdit() {
+  if (!editEditing.value) return
+  if (!editForm.name.trim()) {
+    toast.add({ title: t('common.nameRequired'), color: 'warning' })
+    return
+  }
+  const members = editForm.member_agent_ids || []
+  const memberSet = new Set(members)
+  const prevCfg = { ...(editEditing.value.config || {}) }
+  const prevFallback = fallbackIdsList(editEditing.value)
+  const nextFallback = prevFallback.filter(id => memberSet.has(id))
+  editSaving.value = true
+  try {
+    const res = await update(editEditing.value.id, {
+      name: editForm.name.trim(),
+      description: editForm.description,
+      mode: editForm.mode,
+      supervisor_agent_id: editForm.supervisor_agent_id || '',
+      member_agent_ids: members,
+      config: {
+        ...prevCfg,
+        worker_fallback_agent_ids: nextFallback,
+      },
+    })
+    if (res.error) {
+      toast.add({ title: res.error, color: 'error' })
+      return
+    }
+    if (res.data) {
+      const i = teams.value.findIndex(x => x.id === editEditing.value!.id)
+      if (i >= 0) teams.value[i] = res.data
+    }
+    toast.add({ title: t('teams.editSaved'), color: 'success' })
+    showEdit.value = false
+  }
+  finally {
+    editSaving.value = false
+  }
+}
+
+async function toggleTeamStatus(team: AgentTeam) {
+  const next = isTeamActive(team) ? 'inactive' : 'active'
+  statusUpdatingId.value = team.id
+  try {
+    const res = await update(team.id, { status: next })
+    if (res.error) {
+      toast.add({ title: res.error, color: 'error' })
+      return
+    }
+    if (res.data) {
+      const i = teams.value.findIndex(x => x.id === team.id)
+      if (i >= 0) teams.value[i] = res.data
+    }
+    toast.add({
+      title: next === 'active' ? t('teams.enabledOk') : t('teams.disabledOk'),
+      color: 'success',
+    })
+  }
+  finally {
+    statusUpdatingId.value = ''
+  }
+}
+
+async function cloneTeam(team: AgentTeam) {
+  cloningId.value = team.id
+  try {
+    const cfg = { ...(team.config || {}) }
+    // 复制不带已绑定流水线，避免两支小队共用一张图
+    const res = await create({
+      name: t('teams.cloneName', { name: team.name }),
+      description: team.description || '',
+      mode: team.mode || 'supervisor',
+      supervisor_agent_id: team.supervisor_agent_id || undefined,
+      member_agent_ids: [...(team.member_agent_ids || [])],
+      config: cfg,
+      status: team.status || 'active',
+    })
+    if (res.error) {
+      toast.add({ title: res.error, color: 'error' })
+      return
+    }
+    toast.add({
+      title: t('teams.cloneOk', { name: res.data?.name || '' }),
+      color: 'success',
+    })
+    await fetchAll()
+  }
+  finally {
+    cloningId.value = ''
+  }
+}
+
 function openLimits(team: AgentTeam) {
   limitsEditing.value = team
   limitsForm.max_depth = configInt(team, 'max_depth', 8)
   limitsForm.max_steps = configInt(team, 'max_steps', 40)
   limitsForm.worker_retry_once = isWorkerRetry(team)
+  limitsForm.worker_auto_handoff = isWorkerAutoHandoff(team)
+  limitsForm.worker_fallback_agent_ids = fallbackIdsList(team)
   showLimits.value = true
 }
 
@@ -446,6 +860,8 @@ async function saveLimits() {
   if (!limitsEditing.value) return
   const depth = clampLimit(limitsForm.max_depth, 1, 32, 8)
   const steps = clampLimit(limitsForm.max_steps, 1, 200, 40)
+  const members = new Set(limitsEditing.value.member_agent_ids || [])
+  const fallbacks = (limitsForm.worker_fallback_agent_ids || []).filter(id => members.has(id))
   limitsSaving.value = true
   try {
     const res = await update(limitsEditing.value.id, {
@@ -454,6 +870,8 @@ async function saveLimits() {
         max_depth: depth,
         max_steps: steps,
         worker_retry_once: limitsForm.worker_retry_once,
+        worker_auto_handoff: limitsForm.worker_auto_handoff,
+        worker_fallback_agent_ids: fallbacks,
       },
     })
     if (res.error) {
@@ -502,6 +920,9 @@ async function submitCreate() {
         max_depth: clampLimit(form.max_depth, 1, 32, 8),
         max_steps: clampLimit(form.max_steps, 1, 200, 40),
         worker_retry_once: form.worker_retry_once,
+        worker_auto_handoff: form.worker_auto_handoff,
+        worker_fallback_agent_ids: (form.worker_fallback_agent_ids || [])
+          .filter(id => (form.member_agent_ids || []).includes(id)),
       },
     })
     if (res.error) {
@@ -516,6 +937,8 @@ async function submitCreate() {
     form.max_depth = 8
     form.max_steps = 40
     form.worker_retry_once = false
+    form.worker_auto_handoff = false
+    form.worker_fallback_agent_ids = []
     await fetchAll()
   }
   finally {
@@ -527,6 +950,8 @@ function resetPreviewLocal() {
   previewMsgs.value = []
   lastRunState.value = null
   lastFailHint.value = ''
+  lastHandoffHint.value = ''
+  previewGoal.value = ''
   previewConversationId.value = ''
   previewInput.value = ''
 }
@@ -536,6 +961,7 @@ function startFreshPreview() {
 }
 
 async function openPreview(team: AgentTeam) {
+  if (!ensureTeamActive(team)) return
   previewing.value = team
   resetPreviewLocal()
   showPreview.value = true
@@ -568,9 +994,11 @@ async function sendPreview() {
   previewInput.value = ''
   previewBusy.value = true
   try {
+    const goal = previewGoal.value.trim() || lastRunState.value?.goal || undefined
     const res = await chat(previewing.value.id, {
       messages: previewMsgs.value.map(m => ({ role: m.role, content: m.content })),
       stream: false,
+      goal,
       run_state: lastRunState.value || undefined,
       conversation_id: previewConversationId.value || undefined,
     })
@@ -580,7 +1008,11 @@ async function sendPreview() {
       return
     }
     lastRunState.value = res.data?.run_state || null
+    if (lastRunState.value?.goal && !previewGoal.value.trim()) {
+      previewGoal.value = lastRunState.value.goal
+    }
     lastFailHint.value = failHintFromRunState(lastRunState.value)
+    lastHandoffHint.value = handoffHintFromRunState(lastRunState.value)
     if (res.data?.conversation_id) {
       previewConversationId.value = res.data.conversation_id
     }
@@ -590,11 +1022,14 @@ async function sendPreview() {
     previewMsgs.value.push({
       role: 'assistant',
       content: reply || '—',
-      agentId: active,
+      agentId: active ? agentLabel(active) : active,
       failed: !!lastFailHint.value && (reply || '').includes('工人执行失败'),
     })
     if (lastFailHint.value) {
       toast.add({ title: t('teams.workerFailToast'), description: lastFailHint.value, color: 'warning' })
+    }
+    else if (lastHandoffHint.value) {
+      toast.add({ title: t('teams.workerHandoffToast'), description: lastHandoffHint.value, color: 'info' })
     }
   }
   finally {
@@ -608,11 +1043,13 @@ async function expandPipeline(team: AgentTeam) {
     await router.push(`/workflows/${team.workflow_id}`)
     return
   }
+  if (!ensureTeamActive(team)) return
   await runExpandPipeline(team, 'linear')
 }
 
 /** 并行图：已有工作流时先确认覆盖 */
 function expandParallel(team: AgentTeam) {
+  if (!ensureTeamActive(team)) return
   if (team.workflow_id) {
     askRegenPipeline(team, 'parallel')
     return
@@ -621,6 +1058,7 @@ function expandParallel(team: AgentTeam) {
 }
 
 function askRegenPipeline(team: AgentTeam, layout: 'linear' | 'parallel') {
+  if (!ensureTeamActive(team)) return
   if (expandingId.value || expandingParallelId.value || regenLoading.value) return
   regenTeam.value = team
   regenLayout.value = layout
@@ -706,6 +1144,24 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.list-count {
+  font-size: 13px;
+  opacity: 0.7;
+  margin-right: 4px;
+}
+.search-input {
+  width: min(240px, 100%);
+}
+.status-filter {
+  width: 140px;
 }
 .team-grid {
   display: grid;
