@@ -2,7 +2,17 @@
  * 多 Agent 小队 API（对齐 Go /api/v1/teams）
  */
 
+import { chatAuthHeaders, readChatApiBase } from '~/utils/chatApi'
+import { mapChatHttpError } from '~/utils/chatHttpError'
+import {
+  fetchSse,
+  isAbortError,
+  parseOpenAISseData,
+  SseStreamError,
+} from '~/utils/sseStream'
 import { useApi } from './useApi'
+import { useAuth } from './useAuth'
+import { useLocale } from './useLocale'
 
 export type TeamMode = 'pipeline' | 'supervisor' | 'handoff'
 
@@ -150,6 +160,80 @@ export const useTeams = () => {
     }
   }
 
+  /** 预览真·逐字 SSE；onChunk(fullText, done)；meta 经回调带回 */
+  const streamChat = async (
+    id: string,
+    body: {
+      messages: Array<{ role: string, content: string }>
+      goal?: string
+      run_state?: TeamRunState | null
+      conversation_id?: string
+    },
+    onChunk: (content: string, done: boolean) => void,
+  ): Promise<{ data?: TeamChatResult, error?: string }> => {
+    const { t } = useLocale()
+    let fullContent = ''
+    const meta: TeamChatResult = {}
+    try {
+      if (!useAuth().getToken()) {
+        return { error: t('play.authExpired') }
+      }
+      await fetchSse(
+        `${readChatApiBase()}/api/v1/teams/${id}/chat`,
+        {
+          method: 'POST',
+          headers: chatAuthHeaders(),
+          body: JSON.stringify({ ...body, stream: true }),
+          connectRetries: 1,
+          retryDelayMs: 400,
+        },
+        {
+          onEvent: (ev) => {
+            if (ev.event === 'cogniforge.meta') {
+              try {
+                const parsed = JSON.parse(ev.data) as TeamChatResult
+                if (parsed.conversation_id) meta.conversation_id = parsed.conversation_id
+                if (parsed.run_state) meta.run_state = parsed.run_state
+              } catch {
+                /* ignore bad meta */
+              }
+              return false
+            }
+            const parsed = parseOpenAISseData(ev.data)
+            if (!parsed) return false
+            if (parsed.done) return false
+            if (parsed.error) {
+              onChunk(fullContent || parsed.error, true)
+              return true
+            }
+            if (parsed.delta) {
+              fullContent += parsed.delta
+              onChunk(fullContent, false)
+            }
+            return false
+          },
+        },
+      )
+      onChunk(fullContent, true)
+      meta.response = {
+        choices: [{ message: { role: 'assistant', content: fullContent } }],
+      }
+      return { data: meta }
+    }
+    catch (err: any) {
+      if (isAbortError(err)) {
+        onChunk(fullContent, true)
+        return { data: { ...meta, response: { choices: [{ message: { role: 'assistant', content: fullContent } }] } } }
+      }
+      let msg = err?.message || '小队对话失败'
+      if (err instanceof SseStreamError && err.kind === 'http') {
+        msg = mapChatHttpError(err.status || 0, err.bodyText || '', t)
+      }
+      onChunk(fullContent, true)
+      return { error: msg, data: fullContent ? meta : undefined }
+    }
+  }
+
   const run = async (
     id: string,
     body: {
@@ -185,5 +269,5 @@ export const useTeams = () => {
     }
   }
 
-  return { list, get, create, update, remove, chat, run, expandPipeline }
+  return { list, get, create, update, remove, chat, streamChat, run, expandPipeline }
 }

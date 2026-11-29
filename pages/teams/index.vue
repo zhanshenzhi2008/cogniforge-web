@@ -509,7 +509,7 @@ definePageMeta({ layout: 'default' })
 const toast = useToast()
 const { t } = useLocale()
 const router = useRouter()
-const { list, create, update, remove, chat, expandPipeline: apiExpandPipeline } = useTeams()
+const { list, create, update, remove, streamChat, expandPipeline: apiExpandPipeline } = useTeams()
 const { list: listAgents } = useAgents()
 const { list: listConversations, get: getConversation } = useConversations()
 const expandingId = ref('')
@@ -1011,17 +1011,28 @@ async function sendPreview() {
   previewMsgs.value.push({ role: 'user', content: text })
   previewInput.value = ''
   previewBusy.value = true
+  const assistantIdx = previewMsgs.value.length
+  previewMsgs.value.push({ role: 'assistant', content: '' })
   try {
     const goal = previewGoal.value.trim() || lastRunState.value?.goal || undefined
-    const res = await chat(previewing.value.id, {
-      messages: previewMsgs.value.map(m => ({ role: m.role, content: m.content })),
-      stream: false,
-      goal,
-      run_state: lastRunState.value || undefined,
-      conversation_id: previewConversationId.value || undefined,
-    })
+    const res = await streamChat(
+      previewing.value.id,
+      {
+        messages: previewMsgs.value
+          .slice(0, assistantIdx)
+          .map(m => ({ role: m.role, content: m.content })),
+        goal,
+        run_state: lastRunState.value || undefined,
+        conversation_id: previewConversationId.value || undefined,
+      },
+      (content) => {
+        const row = previewMsgs.value[assistantIdx]
+        if (row) row.content = content
+      },
+    )
     if (res.error) {
       toast.add({ title: res.error, color: 'error' })
+      previewMsgs.value.splice(assistantIdx, 1)
       previewMsgs.value.pop()
       return
     }
@@ -1035,14 +1046,16 @@ async function sendPreview() {
       previewConversationId.value = res.data.conversation_id
     }
     const content = res.data?.response?.choices?.[0]?.message?.content
-    const reply = typeof content === 'string' ? content : JSON.stringify(content ?? '')
+    const reply = typeof content === 'string' ? content : (previewMsgs.value[assistantIdx]?.content || '')
     const active = lastRunState.value?.active_agent_id
-    previewMsgs.value.push({
-      role: 'assistant',
-      content: reply || '—',
-      agentId: active ? agentLabel(active) : active,
-      failed: !!lastFailHint.value && (reply || '').includes('工人执行失败'),
-    })
+    if (previewMsgs.value[assistantIdx]) {
+      previewMsgs.value[assistantIdx] = {
+        role: 'assistant',
+        content: reply || '—',
+        agentId: active ? agentLabel(active) : active,
+        failed: !!lastFailHint.value && (reply || '').includes('工人执行失败'),
+      }
+    }
     if (lastFailHint.value) {
       toast.add({ title: t('teams.workerFailToast'), description: lastFailHint.value, color: 'warning' })
     }
