@@ -1658,6 +1658,10 @@ export const M = {
     'zh-CN': '从节点右侧（条件用上/下）圆点按住拖到目标节点松开即可连线；单击节点打开设置。',
     'en-US': 'Drag from the right-side dot (top/bottom on condition) onto a target node; click a node to open settings.',
   },
+  'editor.undoTip': { 'zh-CN': '撤回（Ctrl/⌘+Z）', 'en-US': 'Undo (Ctrl/⌘+Z)' },
+  'editor.redoTip': { 'zh-CN': '恢复（Ctrl/⌘+Shift+Z）', 'en-US': 'Redo (Ctrl/⌘+Shift+Z)' },
+  'editor.undoOk': { 'zh-CN': '已撤回', 'en-US': 'Undone' },
+  'editor.redoOk': { 'zh-CN': '已恢复', 'en-US': 'Redone' },
   'editor.debugInputFromStart': {
     'zh-CN': '按开始节点的变量填写；也可展开下方 JSON',
     'en-US': 'Fill from start-node variables; JSON still available below.',
