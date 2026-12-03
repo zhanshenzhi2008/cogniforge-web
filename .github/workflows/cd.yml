@@ -124,10 +124,7 @@ jobs:
 
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.IMAGE_REGISTRY }} -u "${{ github.actor }}" --password-stdin
 
-            # ── 确保网络存在 ─────────────────────────────────────
-            # cogniforge-net：应用层网络
-            docker network inspect cogniforge-net >/dev/null 2>&1 || \
-              docker network create cogniforge-net
+            # ── 网络：compose 用 driver+name 强制同名，不用 external；不必在此 create ──
 
             # ── 验证部署目录与 compose 文件（git clone 是首次手工做的）─
             if [ ! -d "${{ env.DEPLOY_PATH }}" ]; then
