@@ -404,6 +404,7 @@
       <!-- Right: build / preview -->
       <section class="studio-stage">
         <div class="stage-tabs" role="tablist">
+          <div class="stage-tabs-track">
           <div class="stage-tab-group">
             <button
               type="button"
@@ -475,6 +476,7 @@
                 </div>
               </template>
             </UTooltip>
+          </div>
           </div>
         </div>
 
@@ -2034,34 +2036,51 @@ onMounted(async () => {
 
 .stage-tabs {
   display: flex;
-  gap: 4px;
   padding: 12px 16px 8px;
   background: transparent;
+}
+
+.stage-tabs-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--cf-ink) 6%, var(--cf-panel, #fff));
+  border: 1px solid var(--cf-line);
 }
 
 .stage-tab-group {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
 }
 
 .stage-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 7px 12px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--cf-ink-soft);
   font-size: 0.875rem;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stage-tab:hover:not(.stage-tab--on) {
+  color: var(--cf-ink);
+  background: color-mix(in oklab, var(--cf-ink) 5%, transparent);
 }
 
 .stage-tab--on {
-  background: transparent;
-  color: color-mix(in oklab, var(--cf-accent) 85%, var(--cf-ink));
-  font-weight: 600;
+  background: var(--cf-accent);
+  color: #fff;
+  font-weight: 650;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--cf-ink) 18%, transparent);
 }
 
 .stage-tab__help-btn {
@@ -2071,16 +2090,22 @@ onMounted(async () => {
   width: 24px;
   height: 24px;
   padding: 0;
+  margin-right: 2px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--cf-ink-soft);
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: help;
 }
 
+.stage-tab-group:has(.stage-tab--on) .stage-tab__help-btn {
+  color: color-mix(in oklab, var(--cf-accent) 55%, var(--cf-ink-soft));
+  opacity: 0.85;
+}
+
 .stage-tab__help-btn:hover {
-  opacity: 0.9;
+  opacity: 1;
   background: color-mix(in oklab, var(--cf-ink) 6%, transparent);
 }
 

@@ -13,37 +13,52 @@
       </div>
     </div>
 
-    <!-- Active defaults -->
-    <div v-if="activeProvider || embeddingProvider" class="active-defaults">
-      <div v-if="activeProvider" class="active-strip">
-        <span class="active-strip-label">{{ t('models.activeChat') }}</span>
-        <span class="active-strip-icon">{{ getProviderMeta(activeProvider.provider)?.icon }}</span>
-        <span class="active-strip-name">{{ activeProvider.name }}</span>
-        <span class="active-strip-sep">·</span>
-        <span class="active-strip-model">{{ activeProvider.default_model }}</span>
-        <div v-if="canWrite(activeProvider)" class="active-strip-actions">
-          <CfButton tone="icon-accent" icon="i-lucide-pencil" :tip="t('common.edit')" @click="handleEdit(activeProvider)" />
+    <!-- 对话 / 向量默认：只认明确设过的，不把首个已启用装成默认 -->
+    <div class="default-pickers">
+      <div class="default-picker">
+        <div class="default-picker-head">
+          <span class="default-picker-label">{{ t('models.activeChat') }}</span>
+          <UBadge size="sm" variant="subtle" color="warning">
+            {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
+          </UBadge>
         </div>
+        <USelect
+          class="default-picker-select"
+          :model-value="selectedChatDefaultId || undefined"
+          :items="chatDefaultItems"
+          value-key="value"
+          :placeholder="chatDefaultItems.length ? t('models.defaultUnset') : t('models.needEnableChat')"
+          :disabled="!chatDefaultItems.length"
+          @update:model-value="onPickChatDefault"
+        />
       </div>
-      <div v-if="embeddingProvider" class="active-strip">
-        <span class="active-strip-label">{{ t('models.activeEmbed') }}</span>
-        <span class="active-strip-icon">{{ getProviderMeta(embeddingProvider.provider)?.icon }}</span>
-        <span class="active-strip-name">{{ embeddingProvider.name }}</span>
-        <span class="active-strip-sep">·</span>
-        <span class="active-strip-model">{{ embeddingProvider.embedding_model || embeddingProvider.default_model }}</span>
-        <div v-if="canWrite(embeddingProvider)" class="active-strip-actions">
-          <CfButton tone="icon-accent" icon="i-lucide-pencil" :tip="t('common.edit')" @click="handleEdit(embeddingProvider)" />
+      <div class="default-picker">
+        <div class="default-picker-head">
+          <span class="default-picker-label">{{ t('models.activeEmbed') }}</span>
+          <UBadge size="sm" variant="subtle" color="warning">
+            {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
+          </UBadge>
         </div>
+        <USelect
+          class="default-picker-select"
+          :model-value="selectedEmbedDefaultId || undefined"
+          :items="embedDefaultItems"
+          value-key="value"
+          :placeholder="embedDefaultItems.length ? t('models.defaultUnset') : t('models.needEnableEmbed')"
+          :disabled="!embedDefaultItems.length"
+          @update:model-value="onPickEmbedDefault"
+        />
       </div>
+      <p class="default-picker-hint">{{ t('models.defaultPickerHint') }}</p>
     </div>
 
-    <div v-else class="no-active-strip">
+    <div v-if="!providers.length && !loading" class="no-active-strip">
       {{ t('models.noActive') }}
       <CfButton tone="primary" icon="i-lucide-plus" @click="handleCreate">{{ t('models.add') }}</CfButton>
     </div>
 
     <div class="list-toolbar">
-      <span class="list-count">{{ t('models.count', { n: providers.length }) }}</span>
+      <span class="list-count">{{ t('models.modelsSection') }} · {{ t('models.count', { n: modelProviders.length }) }}</span>
       <span class="list-hint">{{ t('models.hint') }}</span>
     </div>
 
@@ -51,14 +66,14 @@
       <CfLoadingState />
     </div>
 
-    <div v-else-if="providers.length === 0" class="cf-panel">
+    <div v-else-if="modelProviders.length === 0" class="cf-panel">
       <CfEmptyState icon="i-lucide-boxes" :message="t('models.empty')" />
     </div>
 
     <!-- Card view (default): compact 3–4+ columns -->
     <div v-else-if="viewMode === 'card'" class="provider-grid">
       <div
-        v-for="p in providers"
+        v-for="p in modelProviders"
         :key="p.id"
         class="provider-card"
         :class="{
@@ -98,8 +113,11 @@
             <UBadge v-if="hasCap(p, 'web_fetch')" size="sm" variant="subtle" color="warning">{{ t('models.capWebFetch') }}</UBadge>
           </div>
           <code class="model-code" :title="p.default_model || ''">{{ p.default_model || '—' }}</code>
-          <span :class="['status-badge', p.status]" :title="p.status === 'error' ? p.last_error || '' : undefined">
-            <span class="dot" />{{ statusLabel(p.status) }}
+          <span
+            :class="['status-badge', connectionKind(p)]"
+            :title="connectionTitle(p)"
+          >
+            <span class="dot" />{{ connectionLabel(p) }}
           </span>
         </div>
         <div class="provider-card-url cf-muted" :title="p.base_url || ''">{{ p.base_url || '—' }}</div>
@@ -113,17 +131,19 @@
           />
           <div class="action-btns">
             <CfButton
-              v-if="hasCap(p, 'chat') && showSetDefaultChat(p)"
+              v-if="hasCap(p, 'chat')"
               tone="icon"
               icon="i-lucide-star"
+              :class="{ 'default-affordance--on': isChatDefault(p) }"
               :tip="defaultChatTip(p)"
               :loading="settingDefaultId === p.id + ':chat'"
               @click="handleSetDefault(p.id, 'chat')"
             />
             <CfButton
-              v-if="hasCap(p, 'embedding') && showSetDefaultEmbed(p)"
+              v-if="hasCap(p, 'embedding')"
               tone="icon"
               icon="i-lucide-database"
+              :class="{ 'default-affordance--on': isEmbedDefault(p) }"
               :tip="defaultEmbedTip(p)"
               :loading="settingDefaultId === p.id + ':embedding'"
               @click="handleSetDefault(p.id, 'embedding')"
@@ -156,7 +176,7 @@
             <tr>
               <th>{{ t('models.provider') }}</th>
               <th>{{ t('common.model') }}</th>
-              <th>{{ t('common.status') }}</th>
+              <th>{{ t('models.connection') }}</th>
               <th>Base URL</th>
               <th>{{ t('models.enable') }}</th>
               <th class="cf-col-actions actions-col">{{ t('common.actions') }}</th>
@@ -164,7 +184,7 @@
           </thead>
           <tbody>
             <tr
-              v-for="p in providers"
+              v-for="p in modelProviders"
               :key="p.id"
               class="list-row"
               :class="{
@@ -198,8 +218,11 @@
                 <code class="model-code">{{ p.default_model || '—' }}</code>
               </td>
               <td>
-                <span :class="['status-badge', p.status]" :title="p.status === 'error' ? p.last_error || '' : undefined">
-                  <span class="dot" />{{ statusLabel(p.status) }}
+                <span
+                  :class="['status-badge', connectionKind(p)]"
+                  :title="connectionTitle(p)"
+                >
+                  <span class="dot" />{{ connectionLabel(p) }}
                 </span>
               </td>
               <td class="cf-muted url-cell" :title="p.base_url || ''">{{ p.base_url || '—' }}</td>
@@ -214,17 +237,19 @@
               <td @dblclick.stop>
                 <div class="action-btns">
                   <CfButton
-                    v-if="hasCap(p, 'chat') && showSetDefaultChat(p)"
+                    v-if="hasCap(p, 'chat')"
                     tone="icon"
                     icon="i-lucide-star"
+                    :class="{ 'default-affordance--on': isChatDefault(p) }"
                     :tip="defaultChatTip(p)"
                     :loading="settingDefaultId === p.id + ':chat'"
                     @click="handleSetDefault(p.id, 'chat')"
                   />
                   <CfButton
-                    v-if="hasCap(p, 'embedding') && showSetDefaultEmbed(p)"
+                    v-if="hasCap(p, 'embedding')"
                     tone="icon"
                     icon="i-lucide-database"
+                    :class="{ 'default-affordance--on': isEmbedDefault(p) }"
                     :tip="defaultEmbedTip(p)"
                     :loading="settingDefaultId === p.id + ':embedding'"
                     @click="handleSetDefault(p.id, 'embedding')"
@@ -249,6 +274,148 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- 工具：仅网页抓取等非模型能力 -->
+    <div v-if="!loading && toolProviders.length" class="tools-section">
+      <div class="list-toolbar">
+        <span class="list-count">{{ t('models.toolsSection') }} · {{ t('models.toolsCount', { n: toolProviders.length }) }}</span>
+        <span class="list-hint">{{ t('models.toolsSectionHint') }}</span>
+      </div>
+      <div v-if="viewMode === 'card'" class="provider-grid">
+        <div
+          v-for="p in toolProviders"
+          :key="'tool-' + p.id"
+          class="provider-card"
+          :class="{ 'is-enabled': p.is_enabled, 'is-error': p.status === 'error' }"
+          :title="t('models.hint')"
+          @dblclick="handleView(p)"
+        >
+          <div class="provider-card-top">
+            <div class="provider-cell">
+              <span
+                class="provider-icon"
+                :style="{ background: getProviderMeta(p.provider)?.color + '18', color: getProviderMeta(p.provider)?.color }"
+              >
+                {{ getProviderMeta(p.provider)?.icon }}
+              </span>
+              <div class="provider-cell-text">
+                <div class="provider-name-row">
+                  <span class="provider-name" :title="p.name">{{ p.name }}</span>
+                  <UBadge v-if="p.scope === 'public'" size="sm" variant="subtle" color="info">{{ t('models.scopePublic') }}</UBadge>
+                  <UBadge v-else size="sm" variant="subtle">{{ t('models.scopePrivate') }}</UBadge>
+                </div>
+                <span class="provider-type">{{ getProviderMeta(p.provider)?.label || p.provider }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="provider-card-meta">
+            <div class="cap-row">
+              <UBadge v-if="hasCap(p, 'web_fetch')" size="sm" variant="subtle" color="warning">{{ t('models.capWebFetch') }}</UBadge>
+            </div>
+            <span :class="['status-badge', connectionKind(p)]" :title="connectionTitle(p)">
+              <span class="dot" />{{ connectionLabel(p) }}
+            </span>
+          </div>
+          <div class="provider-card-url cf-muted" :title="p.base_url || ''">{{ p.base_url || '—' }}</div>
+          <div class="provider-card-footer" @dblclick.stop>
+            <USwitch
+              :model-value="p.is_enabled"
+              size="sm"
+              :disabled="!canWrite(p)"
+              @update:model-value="handleToggleEnable(p)"
+            />
+            <div class="action-btns">
+              <CfButton tone="icon" icon="i-lucide-refresh-cw" :tip="t('models.test')" @click="handleTest(p.id)" />
+              <CfButton
+                v-if="canWrite(p)"
+                tone="icon-accent"
+                icon="i-lucide-pencil"
+                :tip="t('common.edit')"
+                @click="handleEdit(p)"
+              />
+              <CfButton
+                v-if="canWrite(p)"
+                tone="icon-danger"
+                icon="i-lucide-trash-2"
+                :tip="t('common.delete')"
+                @click="askDelete(p)"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div v-else class="cf-panel">
+        <div class="cf-table-wrap">
+          <table class="cf-data-table">
+            <thead>
+              <tr>
+                <th>{{ t('models.provider') }}</th>
+                <th>{{ t('models.connection') }}</th>
+                <th>Base URL</th>
+                <th>{{ t('models.enable') }}</th>
+                <th class="cf-col-actions actions-col">{{ t('common.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="p in toolProviders"
+                :key="'tool-row-' + p.id"
+                class="list-row"
+                @dblclick="handleView(p)"
+              >
+                <td>
+                  <div class="provider-cell">
+                    <span
+                      class="provider-icon"
+                      :style="{ background: getProviderMeta(p.provider)?.color + '18', color: getProviderMeta(p.provider)?.color }"
+                    >
+                      {{ getProviderMeta(p.provider)?.icon }}
+                    </span>
+                    <div class="provider-cell-text">
+                      <span class="provider-name">{{ p.name }}</span>
+                      <span class="provider-type">{{ t('models.capWebFetch') }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span :class="['status-badge', connectionKind(p)]" :title="connectionTitle(p)">
+                    <span class="dot" />{{ connectionLabel(p) }}
+                  </span>
+                </td>
+                <td class="cf-muted url-cell" :title="p.base_url || ''">{{ p.base_url || '—' }}</td>
+                <td @dblclick.stop>
+                  <USwitch
+                    :model-value="p.is_enabled"
+                    size="sm"
+                    :disabled="!canWrite(p)"
+                    @update:model-value="handleToggleEnable(p)"
+                  />
+                </td>
+                <td @dblclick.stop>
+                  <div class="action-btns">
+                    <CfButton tone="icon" icon="i-lucide-refresh-cw" :tip="t('models.test')" @click="handleTest(p.id)" />
+                    <CfButton
+                      v-if="canWrite(p)"
+                      tone="icon-accent"
+                      icon="i-lucide-pencil"
+                      :tip="t('common.edit')"
+                      @click="handleEdit(p)"
+                    />
+                    <CfButton
+                      v-if="canWrite(p)"
+                      tone="icon-danger"
+                      icon="i-lucide-trash-2"
+                      :tip="t('common.delete')"
+                      @click="askDelete(p)"
+                    />
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -277,8 +444,11 @@
               <div class="detail-hero-sub">
                 {{ getProviderMeta(viewingProvider.provider)?.label || viewingProvider.provider }}
                 <span class="active-strip-sep">·</span>
-                <span :class="['status-badge', viewingProvider.status]">
-                  <span class="dot" />{{ statusLabel(viewingProvider.status) }}
+                <span
+                  :class="['status-badge', connectionKind(viewingProvider)]"
+                  :title="connectionTitle(viewingProvider)"
+                >
+                  <span class="dot" />{{ connectionLabel(viewingProvider) }}
                 </span>
               </div>
               <div class="detail-hero-badges">
@@ -437,7 +607,7 @@
               <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="rerank" :disabled="isFirecrawlForm"> {{ t('models.capRerank') }}</label>
               <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="web_fetch"> {{ t('models.capWebFetch') }}</label>
             </div>
-            <p class="field__hint">{{ isFirecrawlForm ? t('models.capabilitiesWebFetchHint') : t('models.capabilitiesHint') }}</p>
+            <p class="field__hint">{{ capabilitiesHintText }}</p>
           </div>
 
           <div v-if="form.capabilities.includes('chat')" class="field">
@@ -653,12 +823,11 @@ definePageMeta({ layout: 'default' })
 const toast = useToast()
 const { t, d } = useLocale()
 const { user } = useAuth()
-const { list, getActive, create, update, remove, setDefault, test } = useProviders()
+const { list, create, update, remove, setDefault, test } = useProviders()
 
 const loading = ref(false)
 const submitting = ref(false)
 const providers = ref<AIProvider[]>([])
-const activeProvider = ref<AIProvider | null>(null)
 const isAdmin = computed(() => user.value?.role === 'admin')
 
 function hasCap(p: AIProvider, cap: string) {
@@ -670,30 +839,72 @@ function canWrite(p: AIProvider) {
   return p.can_write === true
 }
 
-function showSetDefaultChat(p: AIProvider) {
-  if (isAdmin.value) return !p.is_default
-  return !p.is_preferred_chat
+/** 仅网页抓取、无对话/向量/Rerank → 工具区 */
+function isToolOnly(p: AIProvider) {
+  const caps = p.capabilities?.length ? p.capabilities : ['chat']
+  const hasModel = caps.some(c => c === 'chat' || c === 'embedding' || c === 'rerank')
+  return caps.includes('web_fetch') && !hasModel
 }
 
-function showSetDefaultEmbed(p: AIProvider) {
-  if (isAdmin.value) return !p.is_default_embedding
-  return !p.is_preferred_embedding
+const modelProviders = computed(() => providers.value.filter(p => !isToolOnly(p)))
+const toolProviders = computed(() => providers.value.filter(p => isToolOnly(p)))
+
+function isChatDefault(p: AIProvider) {
+  return isAdmin.value ? !!p.is_default : !!p.is_preferred_chat
 }
 
-function defaultChatTip(_p?: AIProvider) {
+function isEmbedDefault(p: AIProvider) {
+  return isAdmin.value ? !!p.is_default_embedding : !!p.is_preferred_embedding
+}
+
+function defaultChatTip(p: AIProvider) {
+  if (isChatDefault(p)) return t('models.defaultChatOn')
   return isAdmin.value ? t('models.setDefaultChat') : t('models.setMyDefaultChat')
 }
 
-function defaultEmbedTip(_p?: AIProvider) {
+function defaultEmbedTip(p: AIProvider) {
+  if (isEmbedDefault(p)) return t('models.defaultEmbedOn')
   return isAdmin.value ? t('models.setDefaultEmbed') : t('models.setMyDefaultEmbed')
 }
 
-const embeddingProvider = computed(() => {
-  return providers.value.find(p => p.is_preferred_embedding && p.is_enabled)
-    || providers.value.find(p => p.is_default_embedding && p.is_enabled)
-    || providers.value.find(p => p.is_enabled && hasCap(p, 'embedding'))
-    || null
+const chatDefaultItems = computed(() =>
+  modelProviders.value
+    .filter(p => hasCap(p, 'chat') && p.is_enabled)
+    .map(p => ({
+      label: `${p.name} · ${p.default_model || '—'}`,
+      value: p.id,
+    })),
+)
+
+const embedDefaultItems = computed(() =>
+  modelProviders.value
+    .filter(p => hasCap(p, 'embedding') && p.is_enabled)
+    .map(p => ({
+      label: `${p.name} · ${p.embedding_model || p.default_model || '—'}`,
+      value: p.id,
+    })),
+)
+
+const selectedChatDefaultId = computed(() => {
+  const hit = modelProviders.value.find(p => isChatDefault(p))
+  return hit?.id || ''
 })
+
+const selectedEmbedDefaultId = computed(() => {
+  const hit = modelProviders.value.find(p => isEmbedDefault(p))
+  return hit?.id || ''
+})
+
+async function onPickChatDefault(id: string | undefined | null) {
+  if (!id || id === selectedChatDefaultId.value) return
+  await handleSetDefault(id, 'chat')
+}
+
+async function onPickEmbedDefault(id: string | undefined | null) {
+  if (!id || id === selectedEmbedDefaultId.value) return
+  await handleSetDefault(id, 'embedding')
+}
+
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'view' | 'edit'>('create')
 const editingId = ref('')
@@ -747,11 +958,28 @@ function getProviderMeta(key: string) {
   return PROVIDER_META[key]
 }
 
-function statusLabel(status: string): string {
-  if (status === 'active' || status === 'error' || status === 'testing') {
-    return t(`status.${status}`)
-  }
-  return status
+type ConnKind = 'ok' | 'fail' | 'testing' | 'untested'
+
+/** 连接检测展示：未测过不显示「正常/可用」，避免种子误导 */
+function connectionKind(p: AIProvider): ConnKind {
+  if (p.status === 'testing') return 'testing'
+  if (p.status === 'error') return 'fail'
+  if (p.last_test_at) return 'ok'
+  return 'untested'
+}
+
+function connectionLabel(p: AIProvider): string {
+  const kind = connectionKind(p)
+  if (kind === 'ok') return t('models.connOk')
+  if (kind === 'fail') return t('models.connFail')
+  if (kind === 'testing') return t('models.connTesting')
+  return t('models.connUntested')
+}
+
+function connectionTitle(p: AIProvider): string | undefined {
+  if (p.status === 'error' && p.last_error) return p.last_error
+  if (!p.last_test_at) return t('models.connUntestedHint')
+  return undefined
 }
 
 function maskApiKey(key?: string) {
@@ -790,6 +1018,12 @@ function fillSuggestionsIfEmpty(key: string) {
 
 const isFirecrawlForm = computed(() => isWebFetchOnlyProvider(form.provider))
 
+const capabilitiesHintText = computed(() => {
+  if (isFirecrawlForm.value) return t('models.capabilitiesWebFetchHint')
+  if (form.provider === 'jina') return t('models.capabilitiesJinaHint')
+  return t('models.capabilitiesHint')
+})
+
 /** 点厂商：卡片小字改成它，并预填地址和推荐模型。地址、模型名之后仍可改。 */
 function selectProvider(key: string) {
   form.provider = key
@@ -803,21 +1037,23 @@ function selectProvider(key: string) {
     form.embedding_model = ''
     form.rerank_model = ''
   } else if (isWebFetchProvider(key) && dialogMode.value === 'create') {
-    // Jina：默认网页抓取；若地址已是 api.jina.ai 则默认 Rerank
+    // Jina：api.jina.ai → 向量+Rerank；r.jina.ai → 网页抓取
     const url = (form.base_url || '').toLowerCase()
-    if (url.includes('api.jina.ai')) {
-      form.capabilities = ['rerank']
-      form.default_model = ''
-      form.embedding_model = ''
-      if (!form.rerank_model && meta?.suggestedRerankModels?.length) {
-        form.rerank_model = meta.suggestedRerankModels[0].value
-        form.default_model = form.rerank_model
-      }
-    } else {
+    if (url.includes('r.jina.ai') && !url.includes('api.jina.ai')) {
       form.capabilities = ['web_fetch']
       form.default_model = ''
       form.embedding_model = ''
       form.rerank_model = ''
+    } else {
+      // 默认 api.jina.ai/v1：Embeddings + Reranker（同一 Key）
+      form.capabilities = ['embedding', 'rerank']
+      form.default_model = ''
+      if (meta?.suggestedEmbeddingModels?.length) {
+        form.embedding_model = meta.suggestedEmbeddingModels[0].value
+      }
+      if (meta?.suggestedRerankModels?.length) {
+        form.rerank_model = meta.suggestedRerankModels[0].value
+      }
     }
   } else if (dialogMode.value === 'create' && form.capabilities.includes('web_fetch') && form.capabilities.length === 1) {
     form.capabilities = ['chat']
@@ -965,6 +1201,14 @@ const handleToggleEnable = async (p: AIProvider) => {
 }
 
 const handleSetDefault = async (id: string, purpose: 'chat' | 'embedding' = 'chat') => {
+  const row = providers.value.find(p => p.id === id)
+  if (row && ((purpose === 'chat' && isChatDefault(row)) || (purpose === 'embedding' && isEmbedDefault(row)))) {
+    toast.add({
+      title: purpose === 'embedding' ? t('models.alreadyDefaultEmbed') : t('models.alreadyDefaultChat'),
+      color: 'neutral',
+    })
+    return
+  }
   settingDefaultId.value = id + ':' + purpose
   try {
     const personal = !isAdmin.value
@@ -1090,13 +1334,12 @@ const resetForm = () => {
 const fetchAll = async () => {
   loading.value = true
   try {
-    const [listRes, activeRes] = await Promise.all([list(), getActive()])
+    const listRes = await list()
     if (listRes.error) {
       toast.add({ title: listRes.error, color: 'error' })
       return
     }
     providers.value = listRes.data || []
-    activeProvider.value = activeRes.data || null
   } catch {
     toast.add({ title: t('models.listFail'), color: 'error' })
   } finally {
@@ -1347,12 +1590,6 @@ onMounted(() => {
   border-top: 1px solid var(--cf-line);
 }
 
-.active-defaults {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
 .cap-row,
 .cap-checks {
   display: flex;
@@ -1372,56 +1609,62 @@ onMounted(() => {
   font-size: 13px;
 }
 
-.active-strip {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  padding: 10px 14px;
-  margin-bottom: 0;
-  border-radius: 8px;
-  border: 1px solid color-mix(in oklab, var(--cf-accent) 28%, var(--cf-line));
-  background: color-mix(in oklab, var(--cf-accent) 8%, var(--cf-nav-surface, var(--cf-bg-elevated)));
-  font-size: 0.875rem;
+.default-pickers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--cf-line);
+  background: var(--cf-nav-surface, var(--cf-bg-elevated));
 }
 
-.active-strip-label {
-  font-size: 0.7rem;
+.default-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.default-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.default-picker-label {
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--cf-accent-ink, var(--cf-accent));
 }
 
-.active-strip-icon {
-  font-size: 1rem;
-  line-height: 1;
+.default-picker-select {
+  width: 100%;
 }
 
-.active-strip-name {
-  font-weight: 600;
-  color: var(--cf-ink);
-}
-
-.active-strip-model {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+.default-picker-hint {
+  grid-column: 1 / -1;
+  margin: 0;
   font-size: 0.8rem;
-  color: var(--cf-ink);
-}
-
-.active-strip-sep {
   color: var(--cf-ink-soft);
-  opacity: 0.55;
 }
 
-.active-strip-badge {
-  margin-left: 2px;
+.tools-section {
+  margin-top: 28px;
 }
 
-.active-strip-actions {
-  display: flex;
-  gap: 2px;
-  margin-left: auto;
+:deep(.default-affordance--on) {
+  color: #ca8a04;
+  background: color-mix(in oklab, #ca8a04 14%, transparent);
+}
+
+@media (max-width: 720px) {
+  .default-pickers {
+    grid-template-columns: 1fr;
+  }
 }
 
 .no-active-strip {
@@ -1527,12 +1770,14 @@ onMounted(() => {
   border-radius: 50%;
 }
 
-.status-badge.active { color: #16a34a; }
-.status-badge.active .dot { background: #16a34a; }
-.status-badge.error { color: #dc2626; }
-.status-badge.error .dot { background: #dc2626; }
+.status-badge.ok { color: #16a34a; }
+.status-badge.ok .dot { background: #16a34a; }
+.status-badge.fail { color: #dc2626; }
+.status-badge.fail .dot { background: #dc2626; }
 .status-badge.testing { color: #ca8a04; }
 .status-badge.testing .dot { background: #ca8a04; }
+.status-badge.untested { color: var(--cf-ink-soft); }
+.status-badge.untested .dot { background: var(--cf-ink-soft); opacity: 0.55; }
 
 .vendor-preview {
   margin-top: 10px;
@@ -1758,11 +2003,6 @@ onMounted(() => {
 }
 
 @media (max-width: 640px) {
-  .active-strip-actions {
-    margin-left: 0;
-    width: 100%;
-  }
-
   .provider-grid {
     grid-template-columns: 1fr;
   }

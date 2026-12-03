@@ -211,11 +211,18 @@ export const PROVIDER_META: Record<string, {
     label: 'Jina',
     icon: '📖',
     color: '#0d9488',
-    defaultBaseURL: 'https://r.jina.ai',
+    // 向量 / Rerank 走 api.jina.ai；网页抓取才用 r.jina.ai
+    defaultBaseURL: 'https://api.jina.ai/v1',
     docURL: 'https://jina.ai',
     hostIncludes: ['r.jina.ai', 'api.jina.ai'],
+    suggestedEmbeddingModels: [
+      { label: 'jina-embeddings-v3', value: 'jina-embeddings-v3' },
+      { label: 'jina-embeddings-v2-base-zh', value: 'jina-embeddings-v2-base-zh' },
+      { label: 'jina-clip-v2', value: 'jina-clip-v2' },
+    ],
     suggestedRerankModels: [
       { label: 'jina-reranker-v2-base-multilingual', value: 'jina-reranker-v2-base-multilingual' },
+      { label: 'jina-reranker-v3', value: 'jina-reranker-v3' },
       { label: 'jina-reranker-v2-base-en', value: 'jina-reranker-v2-base-en' },
     ],
   },
