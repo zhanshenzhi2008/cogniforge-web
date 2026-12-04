@@ -398,6 +398,11 @@ export const M = {
   'teams.previewGoal': { 'zh-CN': '总目标（可选）', 'en-US': 'Goal (optional)' },
   'teams.previewGoalPh': { 'zh-CN': '整次对话要达成什么，工人委派时会带上', 'en-US': 'What this run should achieve; passed to workers' },
   'teams.previewUsage': { 'zh-CN': '步数 {steps}/{maxSteps} · 深度 {depth}/{maxDepth}', 'en-US': 'steps {steps}/{maxSteps} · depth {depth}/{maxDepth}' },
+  'teams.previewProgress': { 'zh-CN': '协作过程', 'en-US': 'Collaboration progress' },
+  'teams.pipelinePreviewHint': {
+    'zh-CN': '流水线模式：预览不会自动按成员顺序跑完；要串行请点「生成流水线」到画布执行。',
+    'en-US': 'Pipeline mode: preview does not auto-run members in order. Use “Expand pipeline” and run on the canvas.',
+  },
   'teams.workerFailToast': { 'zh-CN': '工人失败已回传主管', 'en-US': 'Worker failure returned to supervisor' },
   'teams.workerRetry': { 'zh-CN': '工人失败自动再试一次', 'en-US': 'Retry worker once on failure' },
   'teams.workerRetryHint': { 'zh-CN': '仅瞬时失败时同人再跑 1 次；仍失败则回传主管', 'en-US': 'Same worker retries once on transient failure; then returns to supervisor' },
