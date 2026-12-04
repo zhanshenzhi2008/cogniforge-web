@@ -434,6 +434,9 @@
               :disabled="previewBusy"
             />
           </UFormField>
+          <p v-if="previewing?.mode === 'pipeline'" class="text-xs text-amber-700 dark:text-amber-300">
+            {{ t('teams.pipelinePreviewHint') }}
+          </p>
           <p v-if="lastRunState?.active_agent_id" class="text-xs opacity-80">
             {{ t('teams.activeAgent', { id: agentLabel(lastRunState.active_agent_id) }) }}
             <template v-if="previewUsageText"> · {{ previewUsageText }}</template>
@@ -447,6 +450,12 @@
           <p v-if="lastFailHint" class="text-xs text-amber-600 dark:text-amber-400">
             {{ lastFailHint }}
           </p>
+          <div v-if="previewProgress.length" class="preview-progress">
+            <p class="preview-progress__title">{{ t('teams.previewProgress') }}</p>
+            <ul>
+              <li v-for="(line, i) in previewProgress" :key="i">{{ line }}</li>
+            </ul>
+          </div>
           <div class="preview-log">
             <div
               v-for="(m, i) in previewMsgs"
@@ -558,6 +567,7 @@ const previewConversationId = ref('')
 const lastRunState = ref<TeamRunState | null>(null)
 const lastFailHint = ref('')
 const lastHandoffHint = ref('')
+const previewProgress = ref<string[]>([])
 const previewGoal = ref('')
 const deleteVisible = ref(false)
 
@@ -969,6 +979,7 @@ function resetPreviewLocal() {
   lastRunState.value = null
   lastFailHint.value = ''
   lastHandoffHint.value = ''
+  previewProgress.value = []
   previewGoal.value = ''
   previewConversationId.value = ''
   previewInput.value = ''
@@ -1011,6 +1022,7 @@ async function sendPreview() {
   previewMsgs.value.push({ role: 'user', content: text })
   previewInput.value = ''
   previewBusy.value = true
+  previewProgress.value = []
   const assistantIdx = previewMsgs.value.length
   previewMsgs.value.push({ role: 'assistant', content: '' })
   try {
@@ -1028,6 +1040,9 @@ async function sendPreview() {
       (content) => {
         const row = previewMsgs.value[assistantIdx]
         if (row) row.content = content
+      },
+      (message) => {
+        previewProgress.value = [...previewProgress.value, message]
       },
     )
     if (res.error) {
@@ -1223,6 +1238,26 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.preview-progress {
+  max-height: 120px;
+  overflow: auto;
+  border: 1px dashed color-mix(in oklab, var(--ui-border) 80%, transparent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.preview-progress__title {
+  font-weight: 600;
+  margin-bottom: 4px;
+  opacity: 0.85;
+}
+.preview-progress ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .preview-log {
   max-height: 280px;

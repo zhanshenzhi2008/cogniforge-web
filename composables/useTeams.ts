@@ -160,7 +160,7 @@ export const useTeams = () => {
     }
   }
 
-  /** 预览真·逐字 SSE；onChunk(fullText, done)；meta 经回调带回 */
+  /** 预览真·逐字 SSE；onChunk(fullText, done)；可选 onProgress；meta 经回调带回 */
   const streamChat = async (
     id: string,
     body: {
@@ -170,6 +170,7 @@ export const useTeams = () => {
       conversation_id?: string
     },
     onChunk: (content: string, done: boolean) => void,
+    onProgress?: (message: string) => void,
   ): Promise<{ data?: TeamChatResult, error?: string }> => {
     const { t } = useLocale()
     let fullContent = ''
@@ -196,6 +197,15 @@ export const useTeams = () => {
                 if (parsed.run_state) meta.run_state = parsed.run_state
               } catch {
                 /* ignore bad meta */
+              }
+              return false
+            }
+            if (ev.event === 'cogniforge.progress') {
+              try {
+                const parsed = JSON.parse(ev.data) as { message?: string }
+                if (parsed.message && onProgress) onProgress(parsed.message)
+              } catch {
+                /* ignore bad progress */
               }
               return false
             }
