@@ -506,8 +506,15 @@ export const M = {
   },
   'agents.boundKnowledge': { 'zh-CN': '绑定知识库', 'en-US': 'Knowledge bases' },
   'agents.boundKnowledgeHint': {
-    'zh-CN': '对话与预览会自动检索勾选的知识库（最多 8 个）。',
-    'en-US': 'Chat and preview auto-search checked bases (up to 8).',
+    'zh-CN': '对话与预览会使用勾选的知识库（最多 8 个）；检索时机见下方「检索模式」。',
+    'en-US': 'Uses checked bases (up to 8); when to retrieve is controlled by RAG mode below.',
+  },
+  'agents.ragMode': { 'zh-CN': '检索模式', 'en-US': 'RAG mode' },
+  'agents.ragModeClassic': { 'zh-CN': '经典（先检索再回答）', 'en-US': 'Classic (retrieve then answer)' },
+  'agents.ragModeAgentic': { 'zh-CN': '智能体（按需调用检索工具）', 'en-US': 'Agentic (search tool on demand)' },
+  'agents.ragModeHint': {
+    'zh-CN': '智能体模式不会预塞参考资料，由模型决定是否调用 knowledge_search-retrieve。',
+    'en-US': 'Agentic mode skips pre-injection; the model calls knowledge_search-retrieve when needed.',
   },
   'agents.boundKnowledgeEmpty': {
     'zh-CN': '还没有知识库，先去「知识库」页创建。',
@@ -558,6 +565,15 @@ export const M = {
   'agents.studioVmHint': {
     'zh-CN': '即将推出：按套餐开通隔离虚拟机；当前不可用。',
     'en-US': 'Coming soon: plan-gated isolated VMs; unavailable now.',
+  },
+  'agents.codeSandbox': { 'zh-CN': '代码沙箱', 'en-US': 'Code sandbox' },
+  'agents.codeSandboxHint': {
+    'zh-CN': '开启后预览可调 code_execute；同一会话多次执行共享工作区目录（无外网，有并发上限）。',
+    'en-US': 'When on, preview can call code_execute; same session reuses a workspace (no network; concurrency capped).',
+  },
+  'agents.codeSandboxPublishDesc': {
+    'zh-CN': '会话级代码沙箱：左侧配置可开关。完整桌面虚拟机仍属后续能力。',
+    'en-US': 'Session code sandbox: toggle in left config. Full desktop VMs remain later.',
   },
   'agents.studioVersions': { 'zh-CN': '版本', 'en-US': 'Versions' },
   'agents.studioVersionsTitle': { 'zh-CN': '配置版本历史', 'en-US': 'Config version history' },

@@ -150,13 +150,12 @@
             <p class="publish-block__desc">{{ t('agents.studioPublishImDesc') }}</p>
           </section>
 
-          <section class="publish-block publish-block--soon">
+          <section class="publish-block">
             <h3 class="publish-block__title">
-              <UIcon name="i-lucide-monitor" class="size-3.5" />
-              {{ t('agents.studioVm') }}
-              <UBadge size="sm" variant="subtle" color="neutral">{{ t('common.comingSoon') }}</UBadge>
+              <UIcon name="i-lucide-terminal" class="size-3.5" />
+              {{ t('agents.codeSandbox') }}
             </h3>
-            <p class="publish-block__desc">{{ t('agents.studioVmDesc') }}</p>
+            <p class="publish-block__desc">{{ t('agents.codeSandboxPublishDesc') }}</p>
           </section>
         </div>
       </template>
@@ -362,6 +361,20 @@
           <p class="cfg-hint">{{ t('agents.boundKnowledgeHint') }}</p>
         </section>
 
+        <section class="cfg-row cfg-row--stack">
+          <div class="cfg-row__main">
+            <UIcon name="i-lucide-library-big" class="size-4" />
+            <span>{{ t('agents.ragMode') }}</span>
+          </div>
+          <USelect
+            v-model="form.rag_mode"
+            :items="ragModeOptions"
+            class="w-full"
+            @update:model-value="markDirty"
+          />
+          <p class="cfg-hint">{{ t('agents.ragModeHint') }}</p>
+        </section>
+
         <section class="cfg-row">
           <div class="cfg-row__main">
             <UIcon name="i-lucide-paperclip" class="size-4" />
@@ -374,17 +387,16 @@
           <p class="cfg-hint">{{ t('agents.allowAttachmentsHint') }}</p>
         </section>
 
-        <section class="cfg-row cfg-row--soon">
+        <section class="cfg-row">
           <div class="cfg-row__main">
-            <UIcon name="i-lucide-monitor" class="size-4" />
-            <span>{{ t('agents.studioVm') }}</span>
-            <UBadge size="sm" variant="subtle" color="neutral">{{ t('common.comingSoon') }}</UBadge>
+            <UIcon name="i-lucide-terminal" class="size-4" />
+            <span>{{ t('agents.codeSandbox') }}</span>
           </div>
           <div class="status-row">
-            <USwitch :model-value="false" disabled />
-            <span>{{ t('common.disabled') }}</span>
+            <USwitch v-model="form.enable_code_sandbox" @update:model-value="markDirty" />
+            <span>{{ form.enable_code_sandbox ? t('common.enabled') : t('common.disabled') }}</span>
           </div>
-          <p class="cfg-hint">{{ t('agents.studioVmHint') }}</p>
+          <p class="cfg-hint">{{ t('agents.codeSandboxHint') }}</p>
         </section>
 
         <section class="cfg-row">
@@ -752,6 +764,8 @@ const modelOptions = ref<{ label: string; value: string }[]>([])
 const promptOptions = ref<{ label: string; value: string }[]>([{ label: '—', value: '' }])
 const buildMessages = ref<ChatMessage[]>([])
 const previewMessages = ref<ChatMessage[]>([])
+/** 预览会话沙箱目录键（同页多次执行共享） */
+const previewSandboxSessionId = ref(`studio-${Date.now().toString(36)}`)
 /** Last build reply already applied into the left form (avoid double-apply). */
 const buildAppliedKey = ref('')
 
@@ -764,6 +778,8 @@ const form = reactive({
   opening_message: '',
   suggested_prompts: [] as string[],
   rag_kb_ids: [] as string[],
+  rag_mode: 'classic' as 'classic' | 'agentic',
+  enable_code_sandbox: false,
   allow_attachments: false,
   tools: [] as string[],
   skill_id: '',
@@ -887,6 +903,10 @@ const toolOptions = computed(() =>
   })),
 )
 
+const ragModeOptions = computed(() => [
+  { label: t('agents.ragModeClassic'), value: 'classic' },
+  { label: t('agents.ragModeAgentic'), value: 'agentic' },
+])
 const kbOptions = computed(() =>
   knowledgeBases.value
     .filter(kb => kb.status === 'active')
@@ -1181,6 +1201,8 @@ function fillFromAgent(agent: Agent) {
   form.opening_message = agent.opening_message || ''
   form.suggested_prompts = [...(agent.suggested_prompts || [])]
   form.rag_kb_ids = [...(agent.rag_kb_ids || [])]
+  form.rag_mode = agent.metadata?.rag_mode === 'agentic' ? 'agentic' : 'classic'
+  form.enable_code_sandbox = !!agent.metadata?.enable_code_sandbox
   form.allow_attachments = !!agent.allow_attachments
   form.tools = [...(agent.tools || [])]
   form.skill_id = agent.skill_id || ''
@@ -1335,6 +1357,8 @@ async function handleSave() {
         opening_message: form.opening_message,
         suggested_prompts: form.suggested_prompts.map(s => s.trim()).filter(Boolean),
         rag_kb_ids: [...form.rag_kb_ids],
+        rag_mode: form.rag_mode,
+        enable_code_sandbox: form.enable_code_sandbox,
         allow_attachments: form.allow_attachments,
         tools: form.tools,
         skill_id: form.skill_id || '',
@@ -1362,6 +1386,8 @@ async function handleSave() {
       opening_message: form.opening_message || undefined,
       suggested_prompts: form.suggested_prompts.map(s => s.trim()).filter(Boolean),
       rag_kb_ids: [...form.rag_kb_ids],
+      rag_mode: form.rag_mode,
+      enable_code_sandbox: form.enable_code_sandbox,
       allow_attachments: form.allow_attachments,
       tools: form.tools,
       skill_id: form.skill_id || undefined,
@@ -1533,6 +1559,7 @@ async function sendPreview(text: string, attachments: ReturnType<typeof toSendAt
     previewMessages.value[idx] = { role: 'assistant', content }
   }, {
     attachments: attachments.length ? attachments : undefined,
+    session_id: previewSandboxSessionId.value,
   })
   if (agentChatError.value) {
     toast.add({ title: agentChatError.value, color: 'error' })
