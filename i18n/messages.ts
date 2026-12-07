@@ -2002,8 +2002,8 @@ export const M = {
   'kb.openDocsHint': { 'zh-CN': '点击卡片进入文档页', 'en-US': 'Click a card to open documents' },
   'kb.addFile': { 'zh-CN': '添加内容', 'en-US': 'Add content' },
   'kb.uploadModalDesc': {
-    'zh-CN': '选数据源、调分段，确认后再上传到本知识库。',
-    'en-US': 'Pick a source, tune chunking, then confirm upload into this knowledge base.',
+    'zh-CN': '支持 PDF/文本/网页，以及音频与视频（只转写音轨）。选数据源、调分段，确认后再上传。',
+    'en-US': 'Supports PDF/text/HTML plus audio and video (audio track ASR only). Pick a source, tune chunking, then confirm.',
   },
   'kb.notFound': { 'zh-CN': '找不到这个知识库，可能已被删除。', 'en-US': 'This knowledge base was not found. It may have been deleted.' },
   'kb.empty': { 'zh-CN': '暂无知识库，点击上方按钮创建', 'en-US': 'No knowledge bases yet. Create one above.' },

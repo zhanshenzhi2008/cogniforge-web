@@ -1014,7 +1014,7 @@
               <UFileUpload
                 v-model="uploadFiles"
                 multiple
-                accept=".pdf,.txt,.md,.docx,.html"
+                accept=".pdf,.txt,.md,.docx,.html,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.webm,.mov"
                 icon="i-lucide-cloud-upload"
                 file-icon="i-lucide-file-text"
                 :file-image="false"
