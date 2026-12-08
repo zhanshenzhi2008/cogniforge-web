@@ -77,6 +77,10 @@ export function useEvals() {
   }
   const getRun = (id: string) =>
     get<{ run: EvalRun; results: EvalResult[] }>(`/api/v1/evals/runs/${id}`)
+  const compareRuns = (runA: string, runB: string) =>
+    get<Record<string, unknown>>(
+      `/api/v1/evals/runs/compare?run_a=${encodeURIComponent(runA)}&run_b=${encodeURIComponent(runB)}`,
+    )
 
   return {
     listSuites,
@@ -91,5 +95,6 @@ export function useEvals() {
     createRun,
     listRuns,
     getRun,
+    compareRuns,
   }
 }

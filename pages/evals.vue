@@ -173,6 +173,13 @@
             />
             <p v-if="modelOptions.length === 0" class="param-hint full">{{ t('evals.noModels') }}</p>
           </template>
+          <template v-else-if="runTargetType === 'knowledge'">
+            <UInput
+              v-model="runTargetId"
+              class="w-full"
+              :placeholder="t('evals.kbIdPh')"
+            />
+          </template>
           <UInput
             v-else
             v-model="runTargetId"
@@ -222,6 +229,14 @@
           <span class="cf-muted">
             {{ t('evals.passFail', { p: lastRun.pass_count, f: lastRun.fail_count, s: lastRun.skip_count }) }}
           </span>
+          <UInput v-model="compareRunId" class="w-40" :placeholder="t('evals.compareRunId')" size="sm" />
+          <CfButton tone="secondary" size="sm" :loading="comparing" :disabled="!compareRunId.trim()" @click="doCompare">
+            {{ t('evals.compare') }}
+          </CfButton>
+        </div>
+
+        <div v-if="compareDelta" class="run-summary">
+          <span class="cf-muted">{{ t('evals.compareDelta') }}: {{ JSON.stringify(compareDelta) }}</span>
         </div>
 
         <div v-if="lastResults.length" class="results">
@@ -236,6 +251,10 @@
               </UBadge>
               <span class="cf-muted">{{ r.latency_ms }}ms</span>
             </div>
+            <p v-if="r.detail && (r.detail.recall_at_k != null)" class="cf-muted">
+              recall@K={{ r.detail.recall_at_k }} · chars={{ r.detail.context_chars_at_k }} ·
+              overlap={{ r.detail.overlapping_pairs_at_k }} · broken={{ r.detail.broken_recall_at_k }}
+            </p>
             <p class="actual-label">{{ t('evals.actual') }}</p>
             <pre class="actual">{{ r.actual_output || '—' }}</pre>
           </div>
@@ -268,6 +287,35 @@
             :items="judgeOptions"
             value-key="value"
             class="w-full"
+          />
+          <template v-if="caseForm.judge_type === 'contains'">
+            <USelect
+              v-model="caseForm.contains_mode"
+              :items="containsModeOptions"
+              value-key="value"
+              class="w-full"
+            />
+          </template>
+          <template v-if="caseForm.judge_type === 'llm_judge'">
+            <UInput
+              v-model.number="caseForm.threshold"
+              type="number"
+              :min="0"
+              :max="1"
+              :step="0.05"
+              class="w-full"
+              :placeholder="t('evals.judgeThreshold')"
+            />
+            <UInput
+              v-model="caseForm.judge_model"
+              class="w-full"
+              :placeholder="t('evals.judgeModel')"
+            />
+          </template>
+          <UInput
+            v-model="caseForm.expected_document_ids"
+            class="w-full"
+            :placeholder="t('evals.expectedDocIds')"
           />
           <div class="modal-actions">
             <CfButton tone="secondary" @click="showCase = false">{{ t('common.cancel') }}</CfButton>
@@ -312,15 +360,27 @@ const cases = ref<EvalCase[]>([])
 const showCreate = ref(false)
 const showCase = ref(false)
 const form = reactive({ name: '', description: '' })
-const caseForm = reactive({ input: '', expected: '', judge_type: 'contains' })
+const caseForm = reactive({
+  input: '',
+  expected: '',
+  judge_type: 'contains',
+  contains_mode: 'any',
+  threshold: 0.6,
+  judge_model: '',
+  expected_document_ids: '',
+})
 const judgeOptions = [
   { label: 'contains', value: 'contains' },
   { label: 'exact', value: 'exact' },
   { label: 'llm_judge', value: 'llm_judge' },
 ]
+const containsModeOptions = [
+  { label: 'any', value: 'any' },
+  { label: 'all', value: 'all' },
+]
 const promptApi = usePrompts()
 const { list: listModels } = useModels()
-const runTargetType = ref<'model' | 'agent' | 'prompt'>('model')
+const runTargetType = ref<'model' | 'agent' | 'prompt' | 'knowledge'>('model')
 const runTargetId = ref('')
 const runModel = ref('')
 const runSystemPrompt = ref('')
@@ -331,10 +391,14 @@ const selectedPromptId = ref('')
 const promptList = ref<{ id: string; name: string }[]>([])
 const versionList = ref<{ id: string; version: number; changelog?: string }[]>([])
 const modelOptions = ref<{ label: string; value: string }[]>([])
+const compareRunId = ref('')
+const comparing = ref(false)
+const compareDelta = ref<Record<string, number> | null>(null)
 const targetOptions = [
   { label: 'model', value: 'model' },
   { label: 'agent', value: 'agent' },
   { label: 'prompt', value: 'prompt' },
+  { label: 'knowledge', value: 'knowledge' },
 ]
 const promptOptions = computed(() =>
   promptList.value.map(p => ({ label: p.name, value: p.id })),
@@ -503,10 +567,25 @@ const confirmDeleteSuite = async () => {
 const addCase = async () => {
   if (!activeSuite.value || !caseForm.input.trim()) return
   saving.value = true
+  const judge_config: Record<string, unknown> = {}
+  if (caseForm.judge_type === 'contains') {
+    judge_config.match = caseForm.contains_mode || 'any'
+    judge_config.mode = caseForm.contains_mode || 'any'
+  }
+  if (caseForm.judge_type === 'llm_judge') {
+    judge_config.threshold = Number(caseForm.threshold) || 0.6
+    if (caseForm.judge_model.trim()) judge_config.model = caseForm.judge_model.trim()
+  }
+  const docs = caseForm.expected_document_ids
+    .split(/[,，\s]+/)
+    .map(s => s.trim())
+    .filter(Boolean)
+  if (docs.length) judge_config.expected_document_ids = docs
   const res = await api.createCase(activeSuite.value.id, {
     input: caseForm.input.trim(),
     expected: caseForm.expected,
     judge_type: caseForm.judge_type,
+    judge_config,
   })
   saving.value = false
   if (res.error) {
@@ -517,8 +596,27 @@ const addCase = async () => {
   caseForm.input = ''
   caseForm.expected = ''
   caseForm.judge_type = 'contains'
+  caseForm.contains_mode = 'any'
+  caseForm.threshold = 0.6
+  caseForm.judge_model = ''
+  caseForm.expected_document_ids = ''
   const list = await api.listCases(activeSuite.value.id)
   cases.value = list.data || []
+}
+
+const doCompare = async () => {
+  if (!lastRun.value || !compareRunId.value.trim()) return
+  comparing.value = true
+  try {
+    const res = await api.compareRuns(lastRun.value.id, compareRunId.value.trim())
+    if (res.error) {
+      toast.add({ title: res.error, color: 'error' })
+      return
+    }
+    compareDelta.value = (res.data as any)?.metric_delta || null
+  } finally {
+    comparing.value = false
+  }
 }
 
 const deleteCaseOpen = ref(false)
