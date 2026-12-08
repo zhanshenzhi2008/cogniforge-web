@@ -506,8 +506,15 @@ export const M = {
   },
   'agents.boundKnowledge': { 'zh-CN': '绑定知识库', 'en-US': 'Knowledge bases' },
   'agents.boundKnowledgeHint': {
-    'zh-CN': '对话与预览会自动检索勾选的知识库（最多 8 个）。',
-    'en-US': 'Chat and preview auto-search checked bases (up to 8).',
+    'zh-CN': '对话与预览会使用勾选的知识库（最多 8 个）；检索时机见下方「检索模式」。',
+    'en-US': 'Uses checked bases (up to 8); when to retrieve is controlled by RAG mode below.',
+  },
+  'agents.ragMode': { 'zh-CN': '检索模式', 'en-US': 'RAG mode' },
+  'agents.ragModeClassic': { 'zh-CN': '经典（先检索再回答）', 'en-US': 'Classic (retrieve then answer)' },
+  'agents.ragModeAgentic': { 'zh-CN': '智能体（按需调用检索工具）', 'en-US': 'Agentic (search tool on demand)' },
+  'agents.ragModeHint': {
+    'zh-CN': '智能体模式不会预塞参考资料，由模型决定是否调用 knowledge_search-retrieve。',
+    'en-US': 'Agentic mode skips pre-injection; the model calls knowledge_search-retrieve when needed.',
   },
   'agents.boundKnowledgeEmpty': {
     'zh-CN': '还没有知识库，先去「知识库」页创建。',
@@ -558,6 +565,15 @@ export const M = {
   'agents.studioVmHint': {
     'zh-CN': '即将推出：按套餐开通隔离虚拟机；当前不可用。',
     'en-US': 'Coming soon: plan-gated isolated VMs; unavailable now.',
+  },
+  'agents.codeSandbox': { 'zh-CN': '代码沙箱', 'en-US': 'Code sandbox' },
+  'agents.codeSandboxHint': {
+    'zh-CN': '开启后预览可调 code_execute；同一会话多次执行共享工作区目录（无外网，有并发上限）。',
+    'en-US': 'When on, preview can call code_execute; same session reuses a workspace (no network; concurrency capped).',
+  },
+  'agents.codeSandboxPublishDesc': {
+    'zh-CN': '会话级代码沙箱：左侧配置可开关。完整桌面虚拟机仍属后续能力。',
+    'en-US': 'Session code sandbox: toggle in left config. Full desktop VMs remain later.',
   },
   'agents.studioVersions': { 'zh-CN': '版本', 'en-US': 'Versions' },
   'agents.studioVersionsTitle': { 'zh-CN': '配置版本历史', 'en-US': 'Config version history' },
@@ -860,6 +876,13 @@ export const M = {
   'evals.modelId': { 'zh-CN': '模型 ID', 'en-US': 'Model ID' },
   'evals.modelIdPh': { 'zh-CN': '与模型页 default_model 一致', 'en-US': 'Same as provider default_model' },
   'evals.agentIdPh': { 'zh-CN': '智能体 ID（Agent 详情里的 id）', 'en-US': 'Agent id from agent detail' },
+  'evals.kbIdPh': { 'zh-CN': '知识库 ID', 'en-US': 'Knowledge base id' },
+  'evals.judgeThreshold': { 'zh-CN': '裁判通过阈值（0–1）', 'en-US': 'Judge pass threshold (0–1)' },
+  'evals.judgeModel': { 'zh-CN': '裁判模型（可选）', 'en-US': 'Judge model (optional)' },
+  'evals.expectedDocIds': { 'zh-CN': '期望文档 ID（逗号分隔，知识库评测用）', 'en-US': 'Expected document ids (comma-separated, for knowledge eval)' },
+  'evals.compare': { 'zh-CN': '对比另一次 Run', 'en-US': 'Compare another run' },
+  'evals.compareRunId': { 'zh-CN': '另一 Run ID', 'en-US': 'Other run id' },
+  'evals.compareDelta': { 'zh-CN': '指标差值 (B−A)', 'en-US': 'Metric delta (B−A)' },
   'evals.promptVerPh': { 'zh-CN': '提示词版本 ID（提示词页复制）', 'en-US': 'Prompt version id' },
   'evals.pickPrompt': { 'zh-CN': '选择提示词', 'en-US': 'Select prompt' },
   'evals.pickVersion': { 'zh-CN': '选择版本', 'en-US': 'Select version' },
@@ -1986,8 +2009,8 @@ export const M = {
   'kb.openDocsHint': { 'zh-CN': '点击卡片进入文档页', 'en-US': 'Click a card to open documents' },
   'kb.addFile': { 'zh-CN': '添加内容', 'en-US': 'Add content' },
   'kb.uploadModalDesc': {
-    'zh-CN': '选数据源、调分段，确认后再上传到本知识库。',
-    'en-US': 'Pick a source, tune chunking, then confirm upload into this knowledge base.',
+    'zh-CN': '支持 PDF/文本/网页，以及音频与视频（只转写音轨）。选数据源、调分段，确认后再上传。',
+    'en-US': 'Supports PDF/text/HTML plus audio and video (audio track ASR only). Pick a source, tune chunking, then confirm.',
   },
   'kb.notFound': { 'zh-CN': '找不到这个知识库，可能已被删除。', 'en-US': 'This knowledge base was not found. It may have been deleted.' },
   'kb.empty': { 'zh-CN': '暂无知识库，点击上方按钮创建', 'en-US': 'No knowledge bases yet. Create one above.' },
@@ -2036,8 +2059,8 @@ export const M = {
   'kb.ignoreValidityShort': { 'zh-CN': '忽略期', 'en-US': 'no window' },
   'kb.settingsSearchMode': { 'zh-CN': '检索方式', 'en-US': 'Search mode' },
   'kb.settingsSearchModeDesc': {
-    'zh-CN': '选一种默认检索方式。每种可单独设 Top-K、最低分和是否 Rerank；混合可调语义与关键词权重。关键字/混合引擎后续接入，配置先保存。',
-    'en-US': 'Pick a default mode. Each has Top-K, min score, and rerank; hybrid also has weight. Keyword/hybrid engines come later; settings are saved now.',
+    'zh-CN': '选一种默认检索方式。每种可单独设 Top-K、最低分和是否 Rerank；混合可调语义与关键词权重。语义/关键字/混合引擎与 Rerank（若开启）已接入。',
+    'en-US': 'Pick a default mode. Each has Top-K, min score, and rerank; hybrid also has weight. Semantic/keyword/hybrid and optional rerank are live.',
   },
   'kb.searchModeSemantic': { 'zh-CN': '语义检索', 'en-US': 'Semantic' },
   'kb.searchModeSemanticDesc': { 'zh-CN': '按意思找相似段落（向量检索）', 'en-US': 'Find similar passages by meaning (vector search)' },
@@ -2053,6 +2076,17 @@ export const M = {
     'en-US': 'No Rerank models yet. Add one on Models with Rerank capability and enable it.',
   },
   'kb.rerankNeedModel': { 'zh-CN': '开启 Rerank 后请选择模型', 'en-US': 'Pick a Rerank model after enabling' },
+  'kb.settingsMmr': { 'zh-CN': '结果多样性（MMR）', 'en-US': 'Result diversity (MMR)' },
+  'kb.settingsMmrDesc': {
+    'zh-CN': '开启后先多取候选，再按 MMR 去重相似片段，减少上下文重复。不依赖外部 Rerank。',
+    'en-US': 'Fetch extra candidates then diversify with MMR to cut near-duplicate chunks. No external reranker.',
+  },
+  'kb.mmrEnable': { 'zh-CN': '开启 MMR', 'en-US': 'Enable MMR' },
+  'kb.mmrLambda': { 'zh-CN': '相关性权重 λ', 'en-US': 'Relevance weight λ' },
+  'kb.mmrLambdaHint': {
+    'zh-CN': '越靠近 1 越看重相关性；越靠近 0 越强调去重。默认 0.5。',
+    'en-US': 'Closer to 1 favors relevance; closer to 0 favors diversity. Default 0.5.',
+  },
   'kb.hybridWeight': { 'zh-CN': '混合检索权重', 'en-US': 'Hybrid weight' },
   'kb.hybridWeightSemantic': { 'zh-CN': '语义', 'en-US': 'Semantic' },
   'kb.hybridWeightKeyword': { 'zh-CN': '关键词', 'en-US': 'Keyword' },
@@ -2204,6 +2238,10 @@ export const M = {
     'en-US': 'Shared characters between neighboring chunks so a sentence isn’t lost at the cut. Common: 50; must be less than chunk size.',
   },
   'kb.previewChunks': { 'zh-CN': '预览分块', 'en-US': 'Preview chunks' },
+  'kb.previewMetrics': {
+    'zh-CN': '均长 {avg} · 相邻重叠对 {pairs} · 重叠率 {ratio}',
+    'en-US': 'avg {avg} · adjacent overlaps {pairs} · ratio {ratio}',
+  },
   'kb.fileTooLarge': {
     'zh-CN': '「{name}」大约 {size}，单文件最多 50MB，所以不能预览，也不能上传。',
     'en-US': '“{name}” is about {size}. The limit is 50MB per file, so it can’t be previewed or uploaded.',

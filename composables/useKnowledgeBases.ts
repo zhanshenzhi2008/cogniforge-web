@@ -43,6 +43,8 @@ export interface KnowledgeBase {
   rerank_provider_semantic?: string
   rerank_provider_keyword?: string
   rerank_provider_hybrid?: string
+  mmr_enabled?: boolean
+  mmr_lambda?: number
   visibility?: string
   status: 'active' | 'disabled'
   effective_at?: string | null
@@ -79,6 +81,8 @@ export interface CreateKBInput {
   rerank_provider_semantic?: string
   rerank_provider_keyword?: string
   rerank_provider_hybrid?: string
+  mmr_enabled?: boolean
+  mmr_lambda?: number
   visibility?: string
 }
 
@@ -108,6 +112,8 @@ export interface UpdateKBInput {
   rerank_provider_semantic?: string
   rerank_provider_keyword?: string
   rerank_provider_hybrid?: string
+  mmr_enabled?: boolean
+  mmr_lambda?: number
   visibility?: string
   status?: string
   effective_at?: string | null
@@ -142,11 +148,22 @@ export interface ChunkPreviewItem {
   char_count: number
 }
 
+export interface ChunkPreviewMetrics {
+  total_chunks?: number
+  avg_chars?: number
+  overlapping_pairs?: number
+  overlap_ratio?: number
+  char_count?: number
+  preview_count?: number
+}
+
 export interface ChunkPreviewResponse {
   total_chunks: number
   preview_count: number
   char_count: number
   chunks: ChunkPreviewItem[]
+  metrics?: ChunkPreviewMetrics
+  phase?: string
 }
 
 export interface Document {
@@ -414,6 +431,78 @@ export const useKnowledgeBases = () => {
     }
   }
 
+  /** 流式预览：每来一块调 onChunk；结束返回汇总。 */
+  const previewChunksStream = async (
+    kbId: string,
+    file: File,
+    opts: ParseOptions | undefined,
+    onChunk: (item: ChunkPreviewItem) => void,
+    onPhase?: (phase: string) => void,
+  ): Promise<{ data?: ChunkPreviewResponse; error?: string }> => {
+    const { fetchSse } = await import('~/utils/sseStream')
+    const { resolveApiBase } = await import('~/utils/apiBase')
+    const formData = new FormData()
+    formData.append('file', file)
+    appendParseOptions(formData, opts)
+    const token = useAuth().getToken()
+    const base = resolveApiBase(String(useRuntimeConfig().public?.apiBase ?? ''))
+    const chunks: ChunkPreviewItem[] = []
+    let metrics: ChunkPreviewMetrics | undefined
+    let phase = ''
+    let errMsg = ''
+    try {
+      await fetchSse(
+        `${base}/api/v1/knowledge/${kbId}/documents/preview/stream`,
+        {
+          method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          body: formData,
+          connectRetries: 0,
+        },
+        {
+          onEvent: (ev) => {
+            if (ev.event === 'chunk') {
+              try {
+                const item = JSON.parse(ev.data) as ChunkPreviewItem
+                chunks.push(item)
+                onChunk(item)
+              } catch { /* ignore */ }
+            } else if (ev.event === 'phase') {
+              try {
+                const p = JSON.parse(ev.data) as { phase?: string }
+                phase = p.phase || ''
+                onPhase?.(phase)
+              } catch { /* ignore */ }
+            } else if (ev.event === 'metrics') {
+              try {
+                metrics = JSON.parse(ev.data) as ChunkPreviewMetrics
+              } catch { /* ignore */ }
+            } else if (ev.event === 'error') {
+              try {
+                errMsg = (JSON.parse(ev.data) as { message?: string }).message || '预览失败'
+              } catch {
+                errMsg = '预览失败'
+              }
+            }
+          },
+        },
+      )
+    } catch (err: any) {
+      return { error: err?.message || '预览分块失败' }
+    }
+    if (errMsg) return { error: errMsg }
+    return {
+      data: {
+        total_chunks: metrics?.total_chunks ?? chunks.length,
+        preview_count: metrics?.preview_count ?? chunks.length,
+        char_count: metrics?.char_count ?? 0,
+        chunks,
+        metrics,
+        phase,
+      },
+    }
+  }
+
   const createTextDoc = async (
     kbId: string,
     input: CreateTextDocInput
@@ -505,6 +594,7 @@ export const useKnowledgeBases = () => {
     updateDocContent,
     uploadDoc,
     previewChunks,
+    previewChunksStream,
     createTextDoc,
     createURLDoc,
     deleteDoc,

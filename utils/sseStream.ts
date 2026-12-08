@@ -195,7 +195,8 @@ export async function readSseStream(
 export type FetchSseOptions = {
   method?: string
   headers?: Record<string, string>
-  body?: string
+  /** JSON string or FormData (multipart uploads). */
+  body?: BodyInit
   signal?: AbortSignal
   /** Retries only when the connection fails before any SSE event. Default 1. */
   connectRetries?: number

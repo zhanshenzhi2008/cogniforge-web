@@ -589,6 +589,35 @@
               </section>
 
               <section class="settings-section">
+                <h3 class="settings-section__title">{{ t('kb.settingsMmr') }}</h3>
+                <p class="settings-section__desc">{{ t('kb.settingsMmrDesc') }}</p>
+                <div class="search-mode-card search-mode-card--on" style="margin: 0;">
+                  <div class="search-mode-card__body">
+                    <div class="search-mode-card__rerank">
+                      <span>{{ t('kb.mmrEnable') }}</span>
+                      <USwitch v-model="settingsForm.mmr_enabled" size="sm" />
+                    </div>
+                    <div v-if="settingsForm.mmr_enabled" class="search-mode-card__params">
+                      <div class="search-mode-card__param" style="grid-column: 1 / -1;">
+                        <span class="search-mode-card__param-label">{{ t('kb.mmrLambda') }}</span>
+                        <UInput
+                          v-model.number="settingsForm.mmr_lambda"
+                          type="number"
+                          :min="0"
+                          :max="1"
+                          :step="0.05"
+                          size="sm"
+                        />
+                      </div>
+                      <p class="settings-section__desc" style="margin: 0; grid-column: 1 / -1;">
+                        {{ t('kb.mmrLambdaHint') }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-section">
                 <h3 class="settings-section__title">{{ t('kb.settingsAccess') }}</h3>
                 <p class="settings-section__desc">{{ t('kb.settingsAccessDesc') }}</p>
                 <p v-if="!isKBOwner" class="settings-section__desc">{{ t('kb.readOnlyHint') }}</p>
@@ -1014,7 +1043,7 @@
               <UFileUpload
                 v-model="uploadFiles"
                 multiple
-                accept=".pdf,.txt,.md,.docx,.html"
+                accept=".pdf,.txt,.md,.docx,.html,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.webm,.mov"
                 icon="i-lucide-cloud-upload"
                 file-icon="i-lucide-file-text"
                 :file-image="false"
@@ -1168,8 +1197,16 @@
               <span v-if="!previewableItem && uploadItems.length" class="cf-muted">
                 {{ t('kb.previewWebOnly') }}
               </span>
+              <span v-if="chunkPreviewPhase" class="cf-muted">{{ chunkPreviewPhase }}</span>
               <span v-if="chunkPreview" class="cf-muted">
                 {{ t('kb.previewSummary', { total: chunkPreview.total_chunks, chars: chunkPreview.char_count }) }}
+              </span>
+              <span v-if="chunkPreview?.metrics" class="cf-muted">
+                {{ t('kb.previewMetrics', {
+                  avg: chunkPreview.metrics.avg_chars ?? 0,
+                  pairs: chunkPreview.metrics.overlapping_pairs ?? 0,
+                  ratio: chunkPreview.metrics.overlap_ratio ?? 0,
+                }) }}
               </span>
             </div>
             <div v-if="chunkPreview?.chunks?.length" class="chunk-preview-list">
@@ -1340,7 +1377,7 @@ const {
   updateDocContent,
   updateDocLifecycle,
   uploadDoc,
-  previewChunks,
+  previewChunksStream,
   createTextDoc,
   createURLDoc,
   deleteDoc,
@@ -1739,6 +1776,7 @@ const uploadStep = ref<1 | 2 | 3>(1)
 const chunkPreviewLoading = ref(false)
 const chunkPreview = ref<ChunkPreviewResponse | null>(null)
 const chunkPreviewError = ref('')
+const chunkPreviewPhase = ref('')
 const parseForm = reactive({
   chunk_size: 512,
   chunk_overlap: 50,
@@ -1998,16 +2036,32 @@ async function handlePreviewChunks() {
   }
   chunkPreviewLoading.value = true
   chunkPreviewError.value = ''
-  chunkPreview.value = null
+  chunkPreviewPhase.value = ''
+  chunkPreview.value = { total_chunks: 0, preview_count: 0, char_count: 0, chunks: [] }
   try {
-    const res = await previewChunks(selectedKB.value.id, file, currentParseOptions())
+    const res = await previewChunksStream(
+      selectedKB.value.id,
+      file,
+      currentParseOptions(),
+      (item) => {
+        if (!chunkPreview.value) {
+          chunkPreview.value = { total_chunks: 0, preview_count: 0, char_count: 0, chunks: [] }
+        }
+        chunkPreview.value.chunks = [...chunkPreview.value.chunks, item]
+      },
+      (phase) => {
+        chunkPreviewPhase.value = phase
+      },
+    )
     if (res.error) {
       const msg = /413/.test(res.error) ? t('kb.fileRejected') : res.error
       chunkPreviewError.value = msg
       toast.add({ title: msg, color: 'error' })
       return
     }
-    chunkPreview.value = res.data || null
+    if (res.data) {
+      chunkPreview.value = res.data
+    }
     if (!chunkPreview.value?.chunks?.length) {
       chunkPreviewError.value = t('kb.previewEmpty')
     }
@@ -2205,6 +2259,8 @@ const settingsForm = reactive({
   rerank_provider_semantic: '',
   rerank_provider_keyword: '',
   rerank_provider_hybrid: '',
+  mmr_enabled: false,
+  mmr_lambda: 0.5,
   rag_top_k_semantic: 5,
   rag_min_score_semantic: 0.3,
   rag_top_k_keyword: 5,
@@ -2230,6 +2286,8 @@ function syncSettingsFromKB(kb: KnowledgeBase | null) {
   settingsForm.rerank_provider_semantic = kb?.rerank_provider_semantic || ''
   settingsForm.rerank_provider_keyword = kb?.rerank_provider_keyword || ''
   settingsForm.rerank_provider_hybrid = kb?.rerank_provider_hybrid || ''
+  settingsForm.mmr_enabled = !!kb?.mmr_enabled
+  settingsForm.mmr_lambda = clampMinScore(kb?.mmr_lambda, 0.5)
   settingsForm.rag_top_k_semantic = modeTopK(kb, 'semantic')
   settingsForm.rag_min_score_semantic = modeMinScore(kb, 'semantic')
   settingsForm.rag_top_k_keyword = modeTopK(kb, 'keyword')
@@ -2262,6 +2320,8 @@ async function saveKBSettings() {
       rerank_provider_semantic: settingsForm.rerank_provider_semantic || '',
       rerank_provider_keyword: settingsForm.rerank_provider_keyword || '',
       rerank_provider_hybrid: settingsForm.rerank_provider_hybrid || '',
+      mmr_enabled: !!settingsForm.mmr_enabled,
+      mmr_lambda: clampMinScore(settingsForm.mmr_lambda, 0.5),
       rag_top_k_semantic: clampTopK(settingsForm.rag_top_k_semantic),
       rag_min_score_semantic: clampMinScore(settingsForm.rag_min_score_semantic),
       rag_top_k_keyword: clampTopK(settingsForm.rag_top_k_keyword),

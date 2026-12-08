@@ -51,6 +51,9 @@ export interface CreateAgentInput {
   tools?: string[]
   skill_id?: string
   mcp_servers?: string[]
+  /** classic | agentic */
+  rag_mode?: string
+  enable_code_sandbox?: boolean
 }
 
 export interface UpdateAgentInput {
@@ -67,6 +70,9 @@ export interface UpdateAgentInput {
   skill_id?: string
   mcp_servers?: string[]
   status?: string
+  /** classic | agentic */
+  rag_mode?: string
+  enable_code_sandbox?: boolean
 }
 
 export const useAgents = () => {

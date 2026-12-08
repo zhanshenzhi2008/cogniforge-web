@@ -31,6 +31,8 @@ export interface AgentChatRequest {
   rag_top_k?: number
   rag_min_score?: number
   conversation_id?: string
+  /** 会话沙箱工作区键；同会话多次 code_execute 共享目录 */
+  session_id?: string
   attachments?: unknown[]
   rag_kb_ids?: string[]
 }
