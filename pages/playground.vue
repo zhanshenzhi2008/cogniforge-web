@@ -22,8 +22,33 @@
               :tip="sidebarCollapsed ? t('play.showHistory') : t('play.hideHistory')"
               @click="toggleDesktopHistory"
             />
+            <CfButton
+              v-if="selectedAgentInfo"
+              class="studio-back"
+              tone="secondary"
+              icon="i-lucide-arrow-left"
+              :tip="t('play.backToStudio')"
+              @click="goBackToAgentStudio"
+            >
+              <span class="studio-back-label">{{ t('play.backToStudio') }}</span>
+            </CfButton>
             <div class="chat-title-text">
-              <span class="chat-title-main">{{ t('play.title') }}</span>
+              <div class="chat-title-main-row">
+                <button
+                  v-if="selectedAgentInfo"
+                  type="button"
+                  class="agent-chip"
+                  :title="t('play.agentChipTip')"
+                  @click="configOpen = true"
+                >
+                  <UIcon :name="CF_ICONS.agent" class="agent-chip-icon" />
+                  <span class="agent-chip-name">{{ selectedAgentInfo.name }}</span>
+                  <span v-if="selectedAgentInfo.model" class="agent-chip-model">
+                    {{ selectedAgentInfo.model }}
+                  </span>
+                </button>
+                <span v-else class="chat-title-main">{{ t('play.title') }}</span>
+              </div>
               <span class="chat-title-sub">{{ currentTitle }}</span>
             </div>
           </div>
@@ -479,13 +504,17 @@ const composerHint = computed(() => {
   return t('play.hint')
 })
 
+/** 副标题只承载会话标题；智能体身份改由顶栏芯片固定展示 */
 const currentTitle = computed(() => {
   if (conversationTitle.value) return conversationTitle.value
-  if (selectedAgentInfo.value) {
-    return t('play.withAgent', { name: selectedAgentInfo.value.name })
-  }
   return t('play.generic')
 })
+
+const goBackToAgentStudio = () => {
+  const id = selectedAgentInfo.value?.id
+  if (!id) return
+  void navigateTo(`/agents/${encodeURIComponent(id)}`)
+}
 
 const agentOptions = computed(() =>
   [
@@ -1476,12 +1505,70 @@ watch(sidebarCollapsed, (collapsed) => {
   min-width: 0;
 }
 
+.studio-back {
+  flex-shrink: 0;
+}
+
+.chat-title-main-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .chat-title-main {
   font-family: var(--font-display);
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--cf-ink);
   letter-spacing: -0.02em;
+}
+
+.agent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 10px 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--cf-accent, #0f9f8a) 35%, var(--cf-line));
+  background: color-mix(in srgb, var(--cf-accent, #0f9f8a) 10%, transparent);
+  color: var(--cf-ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.agent-chip:hover {
+  background: color-mix(in srgb, var(--cf-accent, #0f9f8a) 16%, transparent);
+  border-color: color-mix(in srgb, var(--cf-accent, #0f9f8a) 55%, var(--cf-line));
+}
+
+.agent-chip-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--cf-accent, #0f9f8a);
+}
+
+.agent-chip-name {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agent-chip-model {
+  flex-shrink: 0;
+  max-width: 9rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--cf-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chat-title-sub {
@@ -1893,6 +1980,14 @@ watch(sidebarCollapsed, (collapsed) => {
 
   .history-toggle {
     display: inline-flex;
+  }
+
+  .studio-back-label {
+    display: none;
+  }
+
+  .agent-chip-model {
+    display: none;
   }
 
   .chat-topbar,

@@ -220,6 +220,8 @@ export const M = {
   'dash.q.keys.desc': { 'zh-CN': '签发或撤销凭证', 'en-US': 'Issue or revoke credentials' },
 
   'play.title': { 'zh-CN': 'AI 对话', 'en-US': 'AI Playground' },
+  'play.backToStudio': { 'zh-CN': '返回工作室', 'en-US': 'Back to studio' },
+  'play.agentChipTip': { 'zh-CN': '点击切换智能体或参数', 'en-US': 'Click to change agent or params' },
   'play.params': { 'zh-CN': '参数', 'en-US': 'Params' },
   'play.history': { 'zh-CN': '历史对话', 'en-US': 'History' },
   'play.hideHistory': { 'zh-CN': '收起历史', 'en-US': 'Hide history' },
