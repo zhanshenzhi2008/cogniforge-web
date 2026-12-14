@@ -14,7 +14,9 @@ withDefaults(
 )
 
 const tooltipContent = { side: 'top' as const, collisionPadding: 8 }
-const tooltipUi = { content: 'max-w-xs whitespace-normal' }
+const tooltipUi = {
+  content: 'max-w-xs whitespace-normal !h-auto !px-3 !py-2',
+}
 </script>
 
 <template>

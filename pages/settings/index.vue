@@ -75,7 +75,7 @@ watch(
 <style scoped>
 .settings-layout {
   display: flex;
-  min-height: calc(100vh - 4rem);
+  min-height: calc(100vh - 3.25rem);
   background: transparent;
 }
 

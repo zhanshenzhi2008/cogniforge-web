@@ -5,9 +5,12 @@
         <h1 class="cf-page-title">{{ t('help.studioTitle') }}</h1>
         <p class="cf-page-sub">{{ t('help.studioSub') }}</p>
       </div>
-      <CfButton tone="secondary" icon="i-lucide-arrow-left" @click="goBack">
-        {{ t('common.back') }}
-      </CfButton>
+      <CfButton
+        tone="icon"
+        icon="i-lucide-arrow-left"
+        :tip="t('common.back')"
+        @click="goBack"
+      />
     </div>
 
     <div class="help-grid">

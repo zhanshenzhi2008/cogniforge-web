@@ -2,12 +2,20 @@
   <div class="cf-page">
     <div class="cf-page-header kb-detail-header">
       <div class="kb-detail-heading">
-        <CfButton tone="secondary" icon="i-lucide-arrow-left" @click="goBack">
-          {{ t('common.back') }}
-        </CfButton>
+        <CfButton
+          tone="icon"
+          icon="i-lucide-arrow-left"
+          :tip="t('common.back')"
+          @click="goBack"
+        />
         <div class="kb-detail-titles">
           <h1 class="cf-page-title">{{ selectedKB?.name || t('kb.fallbackTitle') }}</h1>
-          <p class="cf-page-sub">{{ selectedKB?.description || t('common.noDesc') }}</p>
+          <p
+            class="cf-page-sub"
+            :title="selectedKB?.description || t('common.noDesc')"
+          >
+            {{ selectedKB?.description || t('common.noDesc') }}
+          </p>
         </div>
       </div>
     </div>
@@ -4080,13 +4088,13 @@ onBeforeUnmount(() => {
 }
 
 .kb-detail-header {
-  align-items: flex-start;
+  align-items: center;
 }
 
 .kb-detail-heading {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -4098,8 +4106,9 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 8px;
+  min-height: 32px;
 }
 
 .upload-panel--modal {

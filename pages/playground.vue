@@ -47,9 +47,8 @@
                     {{ selectedAgentInfo.model }}
                   </span>
                 </button>
-                <span v-else class="chat-title-main">{{ t('play.title') }}</span>
+                <span v-else class="chat-title-main">{{ conversationTitle || t('play.title') }}</span>
               </div>
-              <span class="chat-title-sub">{{ currentTitle }}</span>
             </div>
           </div>
           <div class="chat-topbar-actions">
@@ -95,11 +94,20 @@
           @stop="stopStreaming"
         >
           <template #empty>
-            <div class="empty-state">
+            <div class="empty-state" :class="{ 'empty-state--opening': !!agentOpening }">
               <div class="empty-glow" />
-              <UIcon :name="CF_ICONS.chat" class="size-14 empty-icon" />
-              <p class="empty-title font-display">{{ emptyHeroTitle }}</p>
-              <p class="empty-sub">{{ emptyHeroSub }}</p>
+              <template v-if="agentOpening">
+                <p class="empty-title font-display">{{ emptyHeroTitle }}</p>
+                <div class="opening-bubble" role="status">
+                  <span class="opening-bubble__tag">{{ t('agents.openingMessage') }}</span>
+                  <p class="opening-bubble__text">{{ agentOpening }}</p>
+                </div>
+              </template>
+              <template v-else>
+                <UIcon :name="CF_ICONS.chat" class="size-14 empty-icon" />
+                <p class="empty-title font-display">{{ emptyHeroTitle }}</p>
+                <p class="empty-sub">{{ emptyHeroSub }}</p>
+              </template>
               <div class="suggestion-chips">
                 <p v-if="suggestionChipsAreGuessed" class="suggestion-chips__label">
                   {{ t('agents.guessYouWant') }}
@@ -154,16 +162,26 @@
                 v-html="renderMarkdown(text)"
               />
               <div
-                v-if="message?.role === 'user' && !streaming && !insertAfterId"
+                v-if="text && !streaming"
                 class="message-actions"
               >
                 <CfButton
-                  tone="secondary"
-                  icon="i-lucide-corner-down-left"
+                  tone="icon"
+                  icon="i-lucide-copy"
+                  :tip="t('common.copy')"
+                  @click="copyMessageText(text)"
+                />
+                <CfButton
+                  v-if="message?.role === 'user' && !insertAfterId"
+                  tone="icon"
+                  icon="i-lucide-git-branch"
+                  :tip="t('play.insertAfter')"
                   @click="beginInsert(message.id)"
-                >
-                  {{ t('play.insertAfter') }}
-                </CfButton>
+                />
+                <span
+                  v-if="messageTimeLabel(message?.id)"
+                  class="message-actions__time"
+                >{{ messageTimeLabel(message?.id) }}</span>
               </div>
             </div>
           </template>
@@ -172,8 +190,8 @@
             <div v-if="imageDragOver" class="composer-drop-hint">
               {{ t('play.dropImages') }}
             </div>
-            <QuotaBar :snap="quotaSnap" />
-            <div class="composer-meta">
+            <div class="composer-meta-row">
+              <QuotaBar :snap="quotaSnap" />
               <span class="token-hint">{{ tokenCount }} tokens</span>
             </div>
 
@@ -477,6 +495,10 @@ const fileAttachAllowed = computed(() => {
   return !!selectedAgentInfo.value?.allow_attachments
 })
 
+const agentOpening = computed(() =>
+  selectedAgentInfo.value?.opening_message?.trim() || '',
+)
+
 const emptyHeroTitle = computed(() => {
   if (selectedAgentInfo.value?.name) {
     return t('play.withAgent', { name: selectedAgentInfo.value.name })
@@ -484,11 +506,7 @@ const emptyHeroTitle = computed(() => {
   return t('play.emptyTitle')
 })
 
-const emptyHeroSub = computed(() => {
-  const opening = selectedAgentInfo.value?.opening_message?.trim()
-  if (opening) return opening
-  return t('play.emptySub')
-})
+const emptyHeroSub = computed(() => t('play.emptySub'))
 
 const composerPlaceholder = computed(() => {
   if (quotaGone.value) return t('quota.placeholderDone')
@@ -502,12 +520,6 @@ const composerHint = computed(() => {
   if (queueEditingId.value) return t('play.queueEditingHint')
   if (streaming.value) return `${t('play.queueAdd')} · ${t('play.hint')}`
   return t('play.hint')
-})
-
-/** 副标题只承载会话标题；智能体身份改由顶栏芯片固定展示 */
-const currentTitle = computed(() => {
-  if (conversationTitle.value) return conversationTitle.value
-  return t('play.generic')
 })
 
 const goBackToAgentStudio = () => {
@@ -576,6 +588,34 @@ function messageImages(id?: string): string[] {
 function messageAttachments(id?: string): MessageAttachment[] {
   if (!id) return []
   return messages.value.find(m => m.id === id)?.attachments || []
+}
+
+function messageTimeLabel(id?: string): string {
+  if (!id) return ''
+  const iso = messages.value.find(m => m.id === id)?.time
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const diffSec = Math.round((d.getTime() - Date.now()) / 1000)
+  const abs = Math.abs(diffSec)
+  const loc = locale.value === 'zh-CN' ? 'zh-CN' : 'en-US'
+  const rtf = new Intl.RelativeTimeFormat(loc, { numeric: 'auto' })
+  if (abs < 60) return rtf.format(diffSec, 'second')
+  if (abs < 3600) return rtf.format(Math.round(diffSec / 60), 'minute')
+  if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour')
+  if (abs < 86400 * 30) return rtf.format(Math.round(diffSec / 86400), 'day')
+  return d.toLocaleString(loc, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+async function copyMessageText(text?: string) {
+  const value = String(text || '').trim()
+  if (!value) return
+  try {
+    await navigator.clipboard.writeText(value)
+    toast.add({ title: t('common.copied'), color: 'success' })
+  } catch {
+    notifyError(t('common.copyFail'))
+  }
 }
 
 const renderMarkdown = (content: string) => renderChatMarkdown(content)
@@ -1469,11 +1509,12 @@ watch(sidebarCollapsed, (collapsed) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 12px 24px;
+  gap: 10px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--cf-line);
   border-radius: 0;
   flex-shrink: 0;
+  min-height: 44px;
 }
 
 .chat-topbar-actions {
@@ -1571,14 +1612,6 @@ watch(sidebarCollapsed, (collapsed) => {
   text-overflow: ellipsis;
 }
 
-.chat-title-sub {
-  font-size: 12px;
-  color: var(--cf-ink-soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .play-chat-shell {
   flex: 1;
   min-height: 0;
@@ -1652,6 +1685,40 @@ watch(sidebarCollapsed, (collapsed) => {
   color: var(--cf-ink-soft);
   margin: 0;
   position: relative;
+}
+
+.empty-state--opening {
+  justify-content: flex-start;
+  padding-top: 28px;
+}
+
+.opening-bubble {
+  position: relative;
+  z-index: 1;
+  width: min(520px, 100%);
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--cf-accent) 28%, var(--cf-line));
+  background: color-mix(in oklab, var(--cf-accent) 8%, var(--cf-surface-solid, #fff));
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--cf-ink) 6%, transparent);
+}
+
+.opening-bubble__tag {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--cf-accent-ink, var(--cf-accent));
+}
+
+.opening-bubble__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--cf-ink);
+  white-space: pre-wrap;
 }
 
 .suggestion-chips {
@@ -1747,14 +1814,30 @@ watch(sidebarCollapsed, (collapsed) => {
 
 .message-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 2px;
+  min-height: 28px;
+  margin-top: 2px;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.12s ease;
 }
 
 .message-body:hover .message-actions,
 .message-body:focus-within .message-actions {
   opacity: 1;
+  pointer-events: auto;
+}
+
+.message-actions__time {
+  margin-left: 4px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--cf-ink-soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .insert-bar {
@@ -1951,13 +2034,22 @@ watch(sidebarCollapsed, (collapsed) => {
   pointer-events: none;
 }
 
-.composer-meta {
+.composer-meta-row {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 6px;
+  min-height: 18px;
+}
+
+.composer-meta-row :deep(.quota-bar) {
+  flex: 1;
+  min-width: 0;
 }
 
 .token-hint {
+  flex-shrink: 0;
   font-size: 11px;
   color: var(--cf-ink-soft);
   font-family: var(--font-mono);

@@ -2,53 +2,42 @@
   <div class="studio">
     <header class="studio-top">
       <div class="studio-top__left">
-        <CfButton tone="secondary" icon="i-lucide-arrow-left" @click="goBack">
-          {{ t('common.back') }}
-        </CfButton>
-        <div class="studio-title-block">
-          <input
-            v-model="form.name"
-            class="studio-name-input"
-            :placeholder="t('agents.namePh')"
-            @input="markDirty"
-          >
-          <p class="studio-sub">{{ form.description || t('agents.createDesc') }}</p>
-        </div>
-      </div>
-      <div class="studio-tabs" role="tablist">
-        <button type="button" class="studio-tab studio-tab--on" role="tab" aria-selected="true">
-          {{ t('agents.studioConfig') }}
-        </button>
+        <CfButton
+          tone="icon"
+          icon="i-lucide-arrow-left"
+          :tip="t('common.back')"
+          @click="goBack"
+        />
+        <input
+          v-model="form.name"
+          class="studio-name-input"
+          :placeholder="t('agents.namePh')"
+          :title="form.description || t('agents.createDesc')"
+          @input="markDirty"
+        >
       </div>
       <div class="studio-top__right">
         <CfButton
           v-if="agentId"
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-history"
-          :tip="t('agents.studioVersions')"
+          :tip="versionsTip"
           @click="openVersions"
-        >
-          {{ t('agents.studioVersions') }}
-          <span v-if="currentVersion" class="studio-ver-badge">v{{ currentVersion }}</span>
-        </CfButton>
+        />
         <CfButton
           v-if="agentId"
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-share-2"
           :tip="t('agents.studioPublish')"
           @click="openPublish"
-        >
-          {{ t('agents.studioPublish') }}
-        </CfButton>
+        />
         <CfButton
           v-if="agentId"
-          tone="secondary"
+          tone="icon"
           icon="i-lucide-scroll-text"
           :tip="t('agents.studioChatLogs')"
           @click="openChatLogs"
-        >
-          {{ t('agents.studioChatLogs') }}
-        </CfButton>
+        />
         <span class="studio-save-state" :class="{ 'studio-save-state--ok': !dirty }">
           ● {{ dirty ? t('agents.studioUnsaved') : t('agents.studioSaved') }}
         </span>
@@ -426,7 +415,7 @@
               :aria-selected="stage === 'build'"
               @click="stage = 'build'"
             >
-              <UIcon name="i-lucide-hammer" class="size-3.5" />
+              <UIcon name="i-lucide-hammer" class="size-3" />
               {{ t('agents.studioBuild') }}
             </button>
             <UTooltip :content="stageTipContent" :ui="stageTipUi">
@@ -436,15 +425,15 @@
                 :aria-label="t('agents.studioBuildTip')"
                 @click.stop
               >
-                <UIcon name="i-lucide-circle-help" class="size-3.5" />
+                <UIcon name="i-lucide-circle-help" class="size-3" />
               </button>
               <template #content>
                 <div class="flex flex-col gap-1.5 text-left">
-                  <strong class="text-sm">{{ t('agents.studioBuild') }}</strong>
-                  <p class="text-xs leading-relaxed opacity-90">{{ t('agents.studioBuildTip') }}</p>
+                  <strong class="text-sm text-[var(--cf-ink)]">{{ t('agents.studioBuild') }}</strong>
+                  <p class="text-xs leading-relaxed text-[var(--cf-ink-soft)]">{{ t('agents.studioBuildTip') }}</p>
                   <NuxtLink
                     to="/help/agent-studio"
-                    class="text-xs font-medium underline underline-offset-2 opacity-95 hover:opacity-100"
+                    class="text-xs font-medium underline underline-offset-2 text-[var(--cf-accent-ink)] hover:text-[var(--cf-accent)]"
                     @click.stop
                   >
                     {{ t('agents.studioLearnMore') }}
@@ -462,7 +451,7 @@
               :aria-selected="stage === 'preview'"
               @click="stage = 'preview'"
             >
-              <UIcon name="i-lucide-message-circle" class="size-3.5" />
+              <UIcon name="i-lucide-message-circle" class="size-3" />
               {{ t('agents.studioPreview') }}
             </button>
             <UTooltip :content="stageTipContent" :ui="stageTipUi">
@@ -472,15 +461,15 @@
                 :aria-label="t('agents.studioPreviewTip')"
                 @click.stop
               >
-                <UIcon name="i-lucide-circle-help" class="size-3.5" />
+                <UIcon name="i-lucide-circle-help" class="size-3" />
               </button>
               <template #content>
                 <div class="flex flex-col gap-1.5 text-left">
-                  <strong class="text-sm">{{ t('agents.studioPreview') }}</strong>
-                  <p class="text-xs leading-relaxed opacity-90">{{ t('agents.studioPreviewTip') }}</p>
+                  <strong class="text-sm text-[var(--cf-ink)]">{{ t('agents.studioPreview') }}</strong>
+                  <p class="text-xs leading-relaxed text-[var(--cf-ink-soft)]">{{ t('agents.studioPreviewTip') }}</p>
                   <NuxtLink
                     to="/help/agent-studio"
-                    class="text-xs font-medium underline underline-offset-2 opacity-95 hover:opacity-100"
+                    class="text-xs font-medium underline underline-offset-2 text-[var(--cf-accent-ink)] hover:text-[var(--cf-accent)]"
                     @click.stop
                   >
                     {{ t('agents.studioLearnMore') }}
@@ -714,6 +703,10 @@ const versionsLoading = ref(false)
 const versionList = ref<AgentVersionSnap[]>([])
 const rollingBackVersion = ref<number | null>(null)
 const currentVersion = ref<number | null>(null)
+const versionsTip = computed(() => {
+  const base = t('agents.studioVersions')
+  return currentVersion.value != null ? `${base} v${currentVersion.value}` : base
+})
 const publishOpen = ref(false)
 const copiedKey = ref<'web' | 'api' | 'embed' | ''>('')
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
@@ -752,7 +745,12 @@ const stageTipContent = {
   sideOffset: 10,
   collisionPadding: 12,
 }
-const stageTipUi = { content: 'max-w-sm whitespace-normal text-left z-50' }
+/** 覆盖 Nuxt UI 默认 h-6 / bg-default：多行说明需要实心底，避免主题 elevated 半透明透底 */
+const stageTipUi = {
+  content:
+    '!h-auto max-w-sm whitespace-normal text-left z-50 !px-3 !py-2.5 rounded-md shadow-lg '
+    + '!bg-[var(--cf-surface-solid,#fff)] !text-[var(--cf-ink)] ring ring-[var(--cf-line)]',
+}
 /** 未勾选时 Nuxt UI 默认 ring-accented 几乎看不见，加实线框 */
 const toolCheckboxUi = {
   base: 'rounded-sm ring-1 ring-inset ring-[color-mix(in_oklab,var(--cf-ink)_45%,transparent)] bg-[var(--cf-bg-elevated,#fff)]',
@@ -1647,31 +1645,31 @@ onMounted(async () => {
 .studio {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - var(--ui-header-height, 64px) - 24px);
+  min-height: calc(100vh - var(--ui-header-height, 3.25rem) - 16px);
   gap: 0;
 }
 
 .studio-top {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  position: sticky;
+  top: var(--ui-header-height, 3.25rem);
+  z-index: 40;
+  display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 0 14px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  margin-bottom: 0;
   border-bottom: 1px solid var(--cf-line);
+  background: var(--cf-surface-solid, #fff);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--cf-ink) 4%, transparent);
 }
 
 .studio-top__left,
 .studio-top__right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
-}
-
-.studio-ver-badge {
-  margin-left: 4px;
-  font-size: 0.75rem;
-  opacity: 0.75;
 }
 
 .publish-panel {
@@ -1811,58 +1809,31 @@ onMounted(async () => {
 
 .studio-top__right {
   justify-content: flex-end;
+  flex-shrink: 0;
 }
 
-.studio-title-block {
-  min-width: 0;
+.studio-top__left {
+  flex: 1;
 }
 
 .studio-name-input {
   width: 100%;
-  max-width: 280px;
+  max-width: 320px;
+  min-width: 0;
   border: 0;
   background: transparent;
   font-family: var(--font-display, inherit);
-  font-size: 1.15rem;
+  font-size: 0.95rem;
   font-weight: 700;
+  line-height: 1.3;
   color: var(--cf-ink);
   outline: none;
 }
 
-.studio-sub {
-  margin: 2px 0 0;
-  font-size: 0.75rem;
-  color: var(--cf-ink-soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 280px;
-}
-
-.studio-tabs {
-  display: inline-flex;
-  gap: 4px;
-}
-
-.studio-tab {
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--cf-ink-soft);
-  font-size: 0.875rem;
-  cursor: default;
-}
-
-.studio-tab--on {
-  background: color-mix(in oklab, var(--cf-accent) 12%, transparent);
-  color: var(--cf-ink);
-  font-weight: 600;
-}
-
 .studio-save-state {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   color: var(--cf-muted, #64748b);
+  white-space: nowrap;
 }
 
 .studio-save-state--ok {
@@ -1875,7 +1846,7 @@ onMounted(async () => {
   grid-template-columns: minmax(300px, 380px) 1fr;
   gap: 14px;
   min-height: 0;
-  padding-top: 14px;
+  padding-top: 10px;
 }
 
 .studio-config {
@@ -2070,9 +2041,9 @@ onMounted(async () => {
 .stage-tabs-track {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 8px;
   background: color-mix(in oklab, var(--cf-ink) 6%, var(--cf-panel, #fff));
   border: 1px solid var(--cf-line);
 }
@@ -2080,19 +2051,20 @@ onMounted(async () => {
 .stage-tab-group {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
+  gap: 0;
 }
 
 .stage-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
+  gap: 4px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: var(--cf-ink-soft);
-  font-size: 0.875rem;
+  font-size: 0.75rem;
+  line-height: 1.2;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
@@ -2114,8 +2086,8 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   padding: 0;
   margin-right: 2px;
   border: 0;
@@ -2256,11 +2228,8 @@ onMounted(async () => {
 
 @media (max-width: 900px) {
   .studio-top {
-    grid-template-columns: 1fr;
-  }
-
-  .studio-tabs {
-    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .studio-body {
