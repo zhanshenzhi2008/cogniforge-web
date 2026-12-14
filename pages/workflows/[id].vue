@@ -5076,7 +5076,9 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 4px 10px;
-  background: var(--cf-surface-solid, var(--cf-bg-elevated, #fff));
+  background: var(--cf-chrome, var(--cf-bg-elevated));
+  backdrop-filter: var(--cf-blur);
+  -webkit-backdrop-filter: var(--cf-blur);
   border-bottom: 1px solid var(--cf-line, #e2e8f0);
   min-height: 40px;
 }

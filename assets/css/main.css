@@ -10,7 +10,9 @@ html[data-theme="aurora"] {
   --cf-bg: #eef7f8;
   --cf-bg-elevated: rgb(255 255 255 / 0.78);
   /* 浮层实心底（tooltip / popover），避免透出背后渐变 */
-  --cf-surface-solid: #ffffff;
+  --cf-surface-solid: #f7fbfc;
+  /* 吸顶/页头：半透明+模糊，贴合氛围底，避免实色割裂 */
+  --cf-chrome: color-mix(in oklab, #f4fafb 78%, transparent);
   --cf-bg-muted: #e4f1f2;
   --cf-ink: #12151a;
   --cf-ink-soft: #5c6570;
@@ -32,6 +34,19 @@ html[data-theme="aurora"] {
   --cf-page-pad: 24px;
   --cf-content-max: 1200px;
   --cf-card-glow: 0 18px 50px color-mix(in oklab, #0f9f8a 12%, transparent);
+  /* 桥接 Nuxt UI（UInput/USelect 的 bg-default 等），避免永远白底 */
+  --ui-bg: #f4fafb;
+  --ui-bg-muted: #e4f1f2;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-accented: #dbeaec;
+  --ui-text-highlighted: var(--cf-ink);
+  --ui-text: color-mix(in oklab, var(--cf-ink) 88%, transparent);
+  --ui-text-toned: var(--cf-ink-soft);
+  --ui-text-muted: var(--cf-ink-soft);
+  --ui-text-dimmed: color-mix(in oklab, var(--cf-ink-soft) 75%, transparent);
+  --ui-border: color-mix(in oklab, var(--cf-ink) 12%, transparent);
+  --ui-border-muted: color-mix(in oklab, var(--cf-ink) 10%, transparent);
+  --ui-border-accented: color-mix(in oklab, var(--cf-ink) 18%, transparent);
   color-scheme: light;
 }
 
@@ -51,6 +66,7 @@ html[data-theme="inknight"] {
   --cf-bg: #0e1116;
   --cf-bg-elevated: rgb(22 27 34 / 0.92);
   --cf-surface-solid: #161b22;
+  --cf-chrome: color-mix(in oklab, #12171f 82%, transparent);
   --cf-bg-muted: #1a222c;
   --cf-ink: #e8eef5;
   --cf-ink-soft: #9aa7b5;
@@ -68,13 +84,29 @@ html[data-theme="inknight"] {
   --cf-bg-aura:
     radial-gradient(ellipse 72% 58% at 50% 30%, #14645c 0%, #0a2c2a 36%, #070b10 68%, #050608 100%);
   --cf-card-glow: 0 24px 60px color-mix(in oklab, #2ee6c7 16%, transparent);
+  --ui-bg: #141a22;
+  --ui-bg-muted: #1a222c;
+  --ui-bg-elevated: #1c2430;
+  --ui-bg-accented: #243040;
+  --ui-text-highlighted: #e8eef5;
+  --ui-text: #d0d8e0;
+  --ui-text-toned: #9aa7b5;
+  --ui-text-muted: #9aa7b5;
+  --ui-text-dimmed: #6b7785;
+  --ui-text-inverted: #0e1116;
+  --ui-bg-inverted: #e8eef5;
+  --ui-border: rgb(232 238 245 / 0.12);
+  --ui-border-muted: rgb(232 238 245 / 0.1);
+  --ui-border-accented: rgb(232 238 245 / 0.18);
+  --ui-border-inverted: #e8eef5;
   color-scheme: dark;
 }
 
 html[data-theme="citrus"] {
   --cf-bg: #f3faf3;
   --cf-bg-elevated: rgb(255 255 255 / 0.88);
-  --cf-surface-solid: #ffffff;
+  --cf-surface-solid: #f6fbf6;
+  --cf-chrome: color-mix(in oklab, #f3faf3 80%, transparent);
   --cf-bg-muted: #e5f5e6;
   --cf-ink: #14201a;
   --cf-ink-soft: #5a6b60;
@@ -93,13 +125,26 @@ html[data-theme="citrus"] {
   --cf-bg-aura:
     radial-gradient(ellipse 78% 60% at 50% 24%, #d8f5c4 0%, #e4f4e8 40%, #eef6f0 72%, #d5e0d8 100%);
   --cf-card-glow: 0 18px 50px color-mix(in oklab, #0d9f6e 12%, transparent);
+  --ui-bg: #f3faf3;
+  --ui-bg-muted: #e5f5e6;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-accented: #d8edd9;
+  --ui-text-highlighted: var(--cf-ink);
+  --ui-text: color-mix(in oklab, var(--cf-ink) 88%, transparent);
+  --ui-text-toned: var(--cf-ink-soft);
+  --ui-text-muted: var(--cf-ink-soft);
+  --ui-text-dimmed: color-mix(in oklab, var(--cf-ink-soft) 75%, transparent);
+  --ui-border: color-mix(in oklab, var(--cf-ink) 12%, transparent);
+  --ui-border-muted: color-mix(in oklab, var(--cf-ink) 10%, transparent);
+  --ui-border-accented: color-mix(in oklab, var(--cf-ink) 18%, transparent);
   color-scheme: light;
 }
 
 html[data-theme="glass"] {
   --cf-bg: #f4f7fb;
   --cf-bg-elevated: rgb(255 255 255 / 0.55);
-  --cf-surface-solid: #ffffff;
+  --cf-surface-solid: #f7f9fc;
+  --cf-chrome: color-mix(in oklab, #f4f7fb 72%, transparent);
   --cf-bg-muted: #e8eef6;
   --cf-ink: #12151a;
   --cf-ink-soft: #5c6570;
@@ -117,6 +162,18 @@ html[data-theme="glass"] {
   --cf-bg-aura:
     radial-gradient(ellipse 70% 55% at 50% 26%, rgb(15 159 138 / 0.28) 0%, rgb(180 210 255 / 0.16) 42%, #e8eef6 100%);
   --cf-card-glow: 0 18px 48px color-mix(in oklab, #0f9f8a 10%, transparent);
+  --ui-bg: #f4f7fb;
+  --ui-bg-muted: #e8eef6;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-accented: #dde5f0;
+  --ui-text-highlighted: var(--cf-ink);
+  --ui-text: color-mix(in oklab, var(--cf-ink) 88%, transparent);
+  --ui-text-toned: var(--cf-ink-soft);
+  --ui-text-muted: var(--cf-ink-soft);
+  --ui-text-dimmed: color-mix(in oklab, var(--cf-ink-soft) 75%, transparent);
+  --ui-border: color-mix(in oklab, var(--cf-ink) 12%, transparent);
+  --ui-border-muted: color-mix(in oklab, var(--cf-ink) 10%, transparent);
+  --ui-border-accented: color-mix(in oklab, var(--cf-ink) 18%, transparent);
   color-scheme: light;
 }
 
@@ -237,7 +294,9 @@ a {
   gap: 10px;
   margin: 0 0 10px;
   padding: 6px 0;
-  background: var(--cf-surface-solid, #fff);
+  background: var(--cf-chrome, var(--cf-bg-elevated));
+  backdrop-filter: var(--cf-blur);
+  -webkit-backdrop-filter: var(--cf-blur);
   border-bottom: 1px solid color-mix(in oklab, var(--cf-line) 70%, transparent);
 }
 

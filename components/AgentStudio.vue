@@ -38,17 +38,14 @@
           :tip="t('agents.studioChatLogs')"
           @click="openChatLogs"
         />
-        <span class="studio-save-state" :class="{ 'studio-save-state--ok': !dirty }">
-          ● {{ dirty ? t('agents.studioUnsaved') : t('agents.studioSaved') }}
-        </span>
         <CfButton
-          tone="primary"
+          :tone="dirty ? 'icon-accent' : 'icon'"
           icon="i-lucide-save"
+          :tip="dirty ? t('common.save') : t('agents.studioSaved')"
           :loading="saving"
+          :disabled="!dirty && !saving"
           @click="handleSave"
-        >
-          {{ t('common.save') }}
-        </CfButton>
+        />
       </div>
     </header>
 
@@ -1660,7 +1657,9 @@ onMounted(async () => {
   padding: 6px 0;
   margin-bottom: 0;
   border-bottom: 1px solid var(--cf-line);
-  background: var(--cf-surface-solid, #fff);
+  background: var(--cf-chrome, var(--cf-bg-elevated));
+  backdrop-filter: var(--cf-blur);
+  -webkit-backdrop-filter: var(--cf-blur);
   box-shadow: 0 1px 0 color-mix(in oklab, var(--cf-ink) 4%, transparent);
 }
 
@@ -2027,7 +2026,7 @@ onMounted(async () => {
   flex-direction: column;
   border: 1px solid color-mix(in oklab, var(--cf-line) 80%, transparent);
   border-radius: 16px;
-  background: color-mix(in oklab, var(--cf-bg, #f8fafc) 88%, #fff);
+  background: color-mix(in oklab, var(--cf-bg-elevated) 70%, var(--cf-bg));
   overflow: hidden;
   box-shadow: 0 1px 2px color-mix(in oklab, var(--cf-ink) 4%, transparent);
 }
@@ -2077,7 +2076,7 @@ onMounted(async () => {
 
 .stage-tab--on {
   background: var(--cf-accent);
-  color: #fff;
+  color: var(--cf-on-accent);
   font-weight: 650;
   box-shadow: 0 1px 2px color-mix(in oklab, var(--cf-ink) 18%, transparent);
 }
@@ -2144,7 +2143,7 @@ onMounted(async () => {
   border-radius: 16px;
   display: grid;
   place-items: center;
-  background: color-mix(in oklab, var(--cf-accent) 14%, #fff);
+  background: color-mix(in oklab, var(--cf-accent) 14%, var(--cf-bg-elevated));
   box-shadow: 0 8px 24px color-mix(in oklab, var(--cf-accent) 18%, transparent);
   margin-bottom: 6px;
 }
@@ -2193,7 +2192,7 @@ onMounted(async () => {
 
 .stage-chat :deep(.stage-prompt) {
   --tw-ring-shadow: 0 0 #0000;
-  background: #fff;
+  background: var(--ui-bg, var(--cf-bg-elevated));
   border-radius: 18px 18px 0 0;
   box-shadow: 0 8px 28px color-mix(in oklab, var(--cf-ink) 8%, transparent);
 }
@@ -2201,8 +2200,8 @@ onMounted(async () => {
 .stage-composer-foot {
   padding: 10px 16px;
   border-radius: 0 0 18px 18px;
-  background: color-mix(in oklab, var(--cf-accent) 12%, #eff6ff);
-  color: color-mix(in oklab, var(--cf-accent) 55%, #1e3a5f);
+  background: color-mix(in oklab, var(--cf-accent) 12%, var(--cf-bg-muted));
+  color: var(--cf-ink-soft);
   font-size: 0.78rem;
   line-height: 1.4;
   text-align: center;

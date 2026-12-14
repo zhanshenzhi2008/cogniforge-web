@@ -24,7 +24,10 @@ export function useTheme() {
   const apply = (id: CfThemeId) => {
     theme.value = id
     if (import.meta.client) {
-      document.documentElement.setAttribute('data-theme', id)
+      const root = document.documentElement
+      root.setAttribute('data-theme', id)
+      // Nuxt UI 的 dark: 变体依赖 .dark；墨夜时同步，其它主题保持亮色控件
+      root.classList.toggle('dark', id === 'inknight')
       localStorage.setItem(STORAGE_KEY, id)
     }
   }

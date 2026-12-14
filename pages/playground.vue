@@ -13,7 +13,7 @@
       </aside>
 
       <main class="chat-area">
-        <div class="chat-topbar cf-surface">
+        <div class="chat-topbar">
           <div class="chat-title">
             <CfButton
               class="sidebar-fold"
@@ -1515,6 +1515,9 @@ watch(sidebarCollapsed, (collapsed) => {
   border-radius: 0;
   flex-shrink: 0;
   min-height: 44px;
+  background: var(--cf-chrome, var(--cf-bg-elevated));
+  backdrop-filter: var(--cf-blur);
+  -webkit-backdrop-filter: var(--cf-blur);
 }
 
 .chat-topbar-actions {
