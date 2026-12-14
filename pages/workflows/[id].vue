@@ -620,11 +620,11 @@
             <p class="field__hint">{{ t('editor.teamIdHint') }}</p>
             <p v-if="teamInactiveWarning" class="field__hint field__hint--warn">
               {{ teamInactiveWarning }}
-              <NuxtLink to="/teams" class="field__link" target="_blank">{{ t('editor.teamGoEnable') }}</NuxtLink>
+              <NuxtLink to="/agents/multi" class="field__link" target="_blank">{{ t('editor.teamGoEnable') }}</NuxtLink>
             </p>
             <p v-if="!teamOptions.length" class="field__hint">
               {{ t('editor.teamPickEmptyHint') }}
-              <NuxtLink to="/teams" class="field__link" target="_blank">{{ t('editor.teamGoCreate') }}</NuxtLink>
+              <NuxtLink to="/agents/multi" class="field__link" target="_blank">{{ t('editor.teamGoCreate') }}</NuxtLink>
             </p>
             <p v-else class="field__hint">{{ t('editor.teamPickHint') }}</p>
           </div>
@@ -5297,7 +5297,9 @@ onMounted(() => {
 
 .node-palette {
   width: 160px;
-  background: var(--cf-bg-elevated, #fff);
+  background: var(--cf-chrome, var(--cf-bg-elevated));
+  backdrop-filter: var(--cf-blur);
+  -webkit-backdrop-filter: var(--cf-blur);
   border-right: 1px solid var(--cf-line, #e2e8f0);
   padding: 12px;
   flex-shrink: 0;
@@ -5325,7 +5327,7 @@ onMounted(() => {
   gap: 8px;
   padding: 10px 12px;
   margin-bottom: 8px;
-  background: var(--cf-bg, #f8fafc);
+  background: var(--cf-surface-solid, var(--ui-bg));
   border: 1px solid var(--cf-line, #e2e8f0);
   border-radius: 6px;
   cursor: pointer;
@@ -5335,8 +5337,8 @@ onMounted(() => {
 }
 
 .palette-item:hover {
-  border-color: color-mix(in oklab, var(--cf-accent, #4f46e5) 40%, var(--cf-line, #e2e8f0));
-  background: color-mix(in oklab, var(--cf-accent-soft, #f0f0ff) 70%, transparent);
+  border-color: color-mix(in oklab, var(--cf-accent) 40%, var(--cf-line));
+  background: color-mix(in oklab, var(--cf-accent) 12%, var(--cf-surface-solid, var(--ui-bg)));
 }
 
 .canvas-container {
@@ -5359,55 +5361,8 @@ onMounted(() => {
   font-size: 14px;
 }
 
-.flow-node {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  border: 2px solid var(--cf-line, #e2e8f0);
-  background: var(--cf-bg-elevated, #fff);
-  font-size: 13px;
-  min-width: 100px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  cursor: pointer;
-}
-
-.flow-node:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.flow-node-llm {
-  border-color: #4f46e5;
-  color: #4f46e5;
-}
-
-.flow-node-condition {
-  border-color: #f59e0b;
-  color: #f59e0b;
-}
-
-.flow-node-subflow {
-  border-color: #0d9488;
-  background: color-mix(in oklab, #0d9488 12%, white);
-}
-.flow-node-search {
-  border-color: #10b981;
-  color: #10b981;
-}
-
-.flow-node-input {
-  border-color: #3b82f6;
-  color: #3b82f6;
-}
-
-.flow-node-output {
-  border-color: #8b5cf6;
-  color: #8b5cf6;
-}
-
 .canvas-container :deep(.vue-flow__edge-path) {
-  stroke: #4f46e5;
+  stroke: #818cf8;
   stroke-width: 2;
 }
 

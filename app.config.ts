@@ -4,7 +4,7 @@ export default defineAppConfig({
       primary: 'primary',
       neutral: 'slate',
     },
-    // 默认 bg-default / h-6 在半透明主题下会透出渐变；浮层改用不透明 surface
+    // 浮层跟 cf 主题走，避免 Nuxt 默认白底在墨夜里割裂
     tooltip: {
       slots: {
         content:
@@ -13,6 +13,36 @@ export default defineAppConfig({
           + 'select-none data-[state=delayed-open]:animate-[scale-in_100ms_ease-out] '
           + 'data-[state=closed]:animate-[scale-out_100ms_ease-in] '
           + 'origin-(--reka-tooltip-content-transform-origin) pointer-events-auto',
+      },
+    },
+    modal: {
+      slots: {
+        overlay: 'fixed inset-0 bg-[color-mix(in_oklab,var(--cf-ink)_48%,transparent)]',
+        content:
+          'bg-[var(--cf-surface-solid,#fff)] text-[var(--cf-ink)] divide-y '
+          + 'divide-[color-mix(in_oklab,var(--cf-line)_90%,transparent)] flex flex-col focus:outline-none',
+        title: 'text-[var(--cf-ink)] font-semibold',
+        description: 'mt-1 text-[var(--cf-ink-soft)] text-sm',
+      },
+    },
+    slideover: {
+      slots: {
+        overlay: 'fixed inset-0 bg-[color-mix(in_oklab,var(--cf-ink)_48%,transparent)]',
+        content:
+          'fixed bg-[var(--cf-surface-solid,#fff)] text-[var(--cf-ink)] divide-y '
+          + 'divide-[color-mix(in_oklab,var(--cf-line)_90%,transparent)] sm:ring ring-[var(--cf-line)] '
+          + 'sm:shadow-lg flex flex-col focus:outline-none',
+        title: 'text-[var(--cf-ink)] font-semibold',
+        description: 'mt-1 text-[var(--cf-ink-soft)] text-sm',
+      },
+    },
+    popover: {
+      slots: {
+        content:
+          'bg-[var(--cf-surface-solid,#fff)] text-[var(--cf-ink)] shadow-lg rounded-md '
+          + 'ring ring-[var(--cf-line)] data-[state=open]:animate-[scale-in_100ms_ease-out] '
+          + 'data-[state=closed]:animate-[scale-out_100ms_ease-in] '
+          + 'origin-(--reka-popover-content-transform-origin) focus:outline-none pointer-events-auto',
       },
     },
   },

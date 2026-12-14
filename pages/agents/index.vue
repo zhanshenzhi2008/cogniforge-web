@@ -13,6 +13,8 @@
       </div>
     </div>
 
+    <AgentsSectionTabs />
+
     <div v-if="!loading && agents.length > 0" class="list-toolbar">
       <span class="list-count">{{ t('agents.count', { n: filteredAgents.length }) }}</span>
       <UInput
