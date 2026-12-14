@@ -139,39 +139,40 @@ const displayHint = computed(() => {
   min-width: 108px;
   padding: 10px 14px;
   border-radius: 8px;
-  background: var(--cf-surface, #fff);
-  border: 1px solid var(--cf-line, #e5e7eb);
+  background: var(--cf-surface-solid, var(--ui-bg));
+  border: 1px solid var(--cf-line);
+  color: var(--cf-ink);
   font-size: 13px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--cf-ink) 8%, transparent);
 }
 
 .flow-node--unbound {
   border-color: #f59e0b;
   border-style: dashed;
-  background: #fffbeb;
-  box-shadow: 0 0 0 2px rgb(245 158 11 / 0.22);
+  background: color-mix(in oklab, #f59e0b 16%, var(--cf-surface-solid, var(--ui-bg)));
+  box-shadow: 0 0 0 2px color-mix(in oklab, #f59e0b 22%, transparent);
 }
 
 .flow-node--orphan {
   border-color: #64748b;
   border-style: dashed;
-  background: #f8fafc;
-  box-shadow: 0 0 0 2px rgb(100 116 139 / 0.2);
+  background: color-mix(in oklab, #64748b 12%, var(--cf-surface-solid, var(--ui-bg)));
+  box-shadow: 0 0 0 2px color-mix(in oklab, #64748b 20%, transparent);
   opacity: 0.92;
 }
 
 .flow-node--dead-end {
   border-color: #7c3aed;
   border-style: dashed;
-  background: #f5f3ff;
-  box-shadow: 0 0 0 2px rgb(124 58 237 / 0.22);
+  background: color-mix(in oklab, #7c3aed 14%, var(--cf-surface-solid, var(--ui-bg)));
+  box-shadow: 0 0 0 2px color-mix(in oklab, #7c3aed 22%, transparent);
 }
 
 .flow-node--branch-gap {
   border-color: #d97706;
   border-style: dashed;
-  background: #fffbeb;
-  box-shadow: 0 0 0 2px rgb(217 119 6 / 0.22);
+  background: color-mix(in oklab, #d97706 14%, var(--cf-surface-solid, var(--ui-bg)));
+  box-shadow: 0 0 0 2px color-mix(in oklab, #d97706 22%, transparent);
 }
 
 .flow-node__badge {
@@ -187,7 +188,7 @@ const displayHint = computed(() => {
   font-weight: 700;
   line-height: 16px;
   text-align: center;
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px var(--cf-surface-solid, var(--ui-bg));
   pointer-events: none;
 }
 
@@ -205,7 +206,8 @@ const displayHint = computed(() => {
 
 .flow-node__icon {
   flex-shrink: 0;
-  opacity: 0.9;
+  opacity: 0.95;
+  color: var(--flow-tone, var(--cf-accent));
 }
 
 .flow-node__text {
@@ -220,39 +222,41 @@ const displayHint = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--cf-ink);
+  font-weight: 600;
 }
 
 .flow-node__hint {
   max-width: 160px;
   font-size: 10px;
   line-height: 1.25;
-  color: #4f46e5;
+  color: var(--cf-ink-soft);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .flow-node__hint--warn {
-  color: #b45309;
+  color: #d97706;
 }
 
 .flow-node__hint--orphan {
-  color: #64748b;
+  color: var(--cf-ink-soft);
 }
 
 .flow-node__hint--dead-end {
-  color: #6d28d9;
+  color: #a78bfa;
 }
 
 .flow-node__hint--branch-gap {
-  color: #b45309;
+  color: #d97706;
 }
 
 /* ProcessOn 风格线头：常显 + 扩大可点热区，悬停再放大 */
 .flow-node :deep(.flow-handle) {
   width: 14px;
   height: 14px;
-  border: 2px solid #fff;
+  border: 2px solid var(--cf-surface-solid, var(--ui-bg));
   border-radius: 50%;
   background: #6366f1;
   opacity: 0.88;
@@ -299,10 +303,10 @@ const displayHint = computed(() => {
   font-size: 10px;
   line-height: 1;
   font-weight: 600;
-  color: #92400e;
+  color: var(--cf-ink-soft);
   pointer-events: none;
-  opacity: 0.85;
-  background: rgba(255, 251, 235, 0.92);
+  opacity: 0.9;
+  background: color-mix(in oklab, var(--cf-surface-solid, var(--ui-bg)) 88%, transparent);
   padding: 1px 4px;
   border-radius: 3px;
 }
@@ -319,22 +323,87 @@ const displayHint = computed(() => {
   transform: translateX(-50%);
 }
 
-.flow-node-start { border-color: #16a34a; }
-.flow-node-end { border-color: #64748b; }
-.flow-node-llm { border-color: #6366f1; }
-.flow-node-agent { border-color: #2563eb; }
-.flow-node-team { border-color: #7c3aed; }
-.flow-node-condition { border-color: #f59e0b; }
-.flow-node-loop { border-color: #14b8a6; }
-.flow-node-http { border-color: #0ea5e9; }
-.flow-node-code { border-color: #475569; }
-.flow-node-delay { border-color: #a855f7; }
-.flow-node-wait { border-color: #ea580c; }
-.flow-node-search { border-color: #0284c7; }
-.flow-node-subflow { border-color: #0d9488; }
-.flow-node-input { border-color: #22c55e; }
-.flow-node-output { border-color: #9333ea; }
-.flow-node-default { border-color: #94a3b8; }
+/* 色条区分类型；底与字跟主题，避免深色主题白底浅字 */
+.flow-node-start {
+  --flow-tone: #22c55e;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-end {
+  --flow-tone: #94a3b8;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 12%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-llm {
+  --flow-tone: #818cf8;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-agent {
+  --flow-tone: #60a5fa;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-team {
+  --flow-tone: #a78bfa;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-condition {
+  --flow-tone: #fbbf24;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-loop {
+  --flow-tone: #2dd4bf;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-http {
+  --flow-tone: #38bdf8;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-code {
+  --flow-tone: #94a3b8;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 12%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-delay {
+  --flow-tone: #c084fc;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-wait {
+  --flow-tone: #fb923c;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-search {
+  --flow-tone: #38bdf8;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-subflow {
+  --flow-tone: #2dd4bf;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-input {
+  --flow-tone: #4ade80;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-output {
+  --flow-tone: #c084fc;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
+}
+.flow-node-default {
+  --flow-tone: #94a3b8;
+  border-color: var(--flow-tone);
+  background: color-mix(in oklab, var(--flow-tone) 10%, var(--cf-surface-solid, var(--ui-bg)));
+}
 
 .flow-node--unbound.flow-node-llm,
 .flow-node--unbound.flow-node-http,

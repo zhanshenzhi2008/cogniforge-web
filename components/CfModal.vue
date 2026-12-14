@@ -432,9 +432,9 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
   pointer-events: auto;
   border-radius: 0.85rem;
   border: 1px solid color-mix(in oklab, var(--cf-line) 90%, transparent);
-  background: var(--cf-nav-surface, var(--ui-bg, #fff));
+  background: var(--cf-surface-solid, var(--cf-nav-surface, var(--ui-bg)));
   box-shadow:
-    0 18px 50px color-mix(in oklab, #0b1220 28%, transparent),
+    0 18px 50px color-mix(in oklab, var(--cf-ink) 28%, transparent),
     0 0 0 1px color-mix(in oklab, var(--cf-accent) 8%, transparent);
   /* 勿 overflow:hidden：弹窗内 USelect portal=false 时下拉会被裁切 */
   overflow: visible;

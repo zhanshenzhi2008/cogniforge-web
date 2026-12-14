@@ -9,12 +9,11 @@ export interface AppNavItem {
   children?: AppNavItem[]
 }
 
-/** 顶栏：控制台 对话 智能体 工作流 知识库 配置▾ */
+/** 顶栏：控制台 对话 智能体 工作流 知识库 配置▾（多智能体在智能体二级 Tab） */
 export const APP_PRIMARY_NAV: AppNavItem[] = [
   { key: 'dashboard', to: '/', roles: ['admin', 'user'] },
   { key: 'playground', to: '/playground', roles: ['admin', 'user'] },
   { key: 'agents', to: '/agents', roles: ['admin', 'user'] },
-  { key: 'teams', to: '/teams', roles: ['admin', 'user'] },
   { key: 'workflows', to: '/workflows', roles: ['admin', 'user'] },
   { key: 'knowledge', to: '/knowledge', roles: ['admin', 'user'] },
   {
@@ -62,6 +61,8 @@ export function filterNavItems(items: AppNavItem[], role: string | undefined | n
 }
 
 export function resolveActiveNavKey(path: string): string {
+  // 旧书签 /teams → 仍点亮「智能体」
+  if (path === '/teams' || path.startsWith('/teams/')) return 'agents'
   const all = [...flattenNav(APP_PRIMARY_NAV), ...flattenNav(APP_ACCOUNT_NAV)]
   const match = all.find(item =>
     item.to === '/' ? path === '/' : !!item.to && (path === item.to || path.startsWith(`${item.to}/`)),

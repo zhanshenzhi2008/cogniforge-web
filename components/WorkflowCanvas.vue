@@ -22,7 +22,11 @@
     @nodes-change="handleNodesChange"
     @edges-change="handleEdgesChange"
   >
-    <Background pattern-color="#aaa" :gap="16" />
+    <Background
+      :bg-color="'transparent'"
+      :pattern-color="'var(--cf-line)'"
+      :gap="16"
+    />
     <Controls />
     <MiniMap />
 
@@ -302,9 +306,34 @@ const handleEdgesChange = (changes: any[]) => emit('edges-change', changes)
 </script>
 
 <style scoped>
+.vue-flow {
+  background: var(--cf-bg) !important;
+}
+
+.vue-flow :deep(.vue-flow__minimap) {
+  background: var(--cf-surface-solid, var(--ui-bg)) !important;
+  border: 1px solid var(--cf-line);
+}
+
+.vue-flow :deep(.vue-flow__controls) {
+  background: var(--cf-surface-solid, var(--ui-bg)) !important;
+  border: 1px solid var(--cf-line);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--cf-ink) 12%, transparent);
+}
+
+.vue-flow :deep(.vue-flow__controls-button) {
+  background: var(--cf-surface-solid, var(--ui-bg)) !important;
+  border-color: var(--cf-line) !important;
+  fill: var(--cf-ink) !important;
+}
+
+.vue-flow :deep(.vue-flow__controls-button:hover) {
+  background: color-mix(in oklab, var(--cf-accent) 12%, var(--cf-surface-solid, var(--ui-bg))) !important;
+}
+
 /* 拖线时全局线头更醒目 */
 .vue-flow :deep(.vue-flow__connection-path) {
-  stroke: #4f46e5;
+  stroke: #818cf8;
   stroke-width: 2.5;
 }
 
