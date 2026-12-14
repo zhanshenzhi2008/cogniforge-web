@@ -345,6 +345,11 @@ const userMenuItems = computed<DropdownMenuItem[][]>(() => {
 
 .app-shell {
   background: transparent;
+  --ui-header-height: 3.25rem;
+}
+
+.app-shell[data-nav-style='island'] {
+  --ui-header-height: 3.5rem;
 }
 
 .cf-header :deep([data-slot='left']) {
@@ -381,8 +386,8 @@ const userMenuItems = computed<DropdownMenuItem[][]>(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.15rem;
-  padding: 0.55rem 0.7rem;
-  font-size: 0.875rem;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: 0.01em;
   color: var(--cf-ink-soft);
@@ -467,7 +472,7 @@ button.cf-nav__link {
 }
 
 .app-shell__main {
-  min-height: calc(100vh - 4rem);
+  min-height: calc(100vh - 3.25rem);
   background: transparent;
 }
 
@@ -546,7 +551,7 @@ button.cf-nav__link {
 /* A — 安静编辑室（默认）                                                      */
 /* -------------------------------------------------------------------------- */
 .app-shell[data-nav-style='editorial'] .cf-header :deep(header[data-slot='root']) {
-  height: 4rem;
+  height: 3.25rem;
   background: color-mix(in oklab, var(--cf-nav-surface) 38%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -598,8 +603,8 @@ button.cf-nav__link {
 /* -------------------------------------------------------------------------- */
 .app-shell[data-nav-style='island'] .cf-header :deep(header[data-slot='root']) {
   height: auto;
-  min-height: 4.5rem;
-  padding: 0.75rem 1rem 0.35rem;
+  min-height: 3.5rem;
+  padding: 0.4rem 0.75rem 0.25rem;
   background: transparent;
   border-bottom: 0;
   box-shadow: none;
@@ -611,9 +616,9 @@ button.cf-nav__link {
 .app-shell[data-nav-style='island'] .cf-header :deep([data-slot='container']) {
   max-width: var(--cf-content-max);
   width: calc(100% - 1.5rem);
-  height: 3.35rem;
+  height: 2.85rem;
   padding-inline: var(--cf-page-pad);
-  gap: 0.75rem;
+  gap: 0.5rem;
   border-radius: 999px;
   border: 1px solid var(--cf-line);
   background: var(--cf-nav-surface);

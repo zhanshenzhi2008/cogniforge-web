@@ -72,6 +72,7 @@ watch(
 
 <style scoped>
 .cf-page--flush {
+  padding-top: 8px;
   padding-bottom: 12px;
 }
 </style>

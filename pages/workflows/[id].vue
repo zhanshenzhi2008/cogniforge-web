@@ -5074,11 +5074,11 @@ onMounted(() => {
 .editor-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  background: var(--cf-bg-elevated, #fff);
+  gap: 8px;
+  padding: 4px 10px;
+  background: var(--cf-surface-solid, var(--cf-bg-elevated, #fff));
   border-bottom: 1px solid var(--cf-line, #e2e8f0);
-  min-height: 48px;
+  min-height: 40px;
 }
 
 .editor-header__meta {
