@@ -16,19 +16,21 @@
     <AgentsSectionTabs />
 
     <div v-if="!loading && agents.length > 0" class="list-toolbar">
-      <span class="list-count">{{ t('agents.count', { n: filteredAgents.length }) }}</span>
-      <UInput
-        v-model="searchQuery"
-        class="search-input"
-        icon="i-lucide-search"
-        :placeholder="t('agents.searchPh')"
-      />
-      <USelect
-        v-model="statusFilter"
-        class="status-filter"
-        :items="statusFilterOptions"
-        value-key="value"
-      />
+      <span class="list-count">{{ agentsCountLabel }}</span>
+      <div class="list-toolbar__filters">
+        <UInput
+          v-model="searchQuery"
+          class="search-input"
+          icon="i-lucide-search"
+          :placeholder="t('agents.searchPh')"
+        />
+        <USelect
+          v-model="statusFilter"
+          class="status-filter"
+          :items="statusFilterOptions"
+          value-key="value"
+        />
+      </div>
       <span class="list-hint">{{ t('agents.cardHint') }}</span>
     </div>
 
@@ -212,6 +214,13 @@ const filteredAgents = computed(() => {
   })
 })
 
+const agentsCountLabel = computed(() => {
+  const total = agents.value.length
+  const shown = filteredAgents.value.length
+  if (shown === total) return t('agents.count', { n: total })
+  return t('agents.countFiltered', { shown, total })
+})
+
 function goCreate() {
   navigateTo('/agents/new')
 }
@@ -279,21 +288,37 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   margin-bottom: 12px;
 }
 
+.list-count {
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cf-ink-soft);
+  white-space: nowrap;
+}
+
+.list-toolbar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .search-input {
-  width: min(240px, 100%);
+  width: min(220px, 100%);
 }
 
 .status-filter {
-  width: 140px;
+  width: 120px;
 }
 
-.list-count,
 .list-hint {
-  font-size: 0.8rem;
+  margin-left: auto;
+  font-size: 0.75rem;
   color: var(--cf-ink-soft);
 }
 

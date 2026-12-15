@@ -14,28 +14,33 @@
     </div>
 
     <AgentsSectionTabs />
-    <p class="canvas-guide">{{ t('teams.canvasGuide') }}</p>
 
     <div v-if="!loading && teams.length > 0" class="list-toolbar">
-      <span class="list-count">{{ t('teams.count', { n: filteredTeams.length }) }}</span>
-      <UInput
-        v-model="searchQuery"
-        class="search-input"
-        icon="i-lucide-search"
-        :placeholder="t('teams.searchPh')"
-      />
-      <USelect
-        v-model="statusFilter"
-        class="status-filter"
-        :items="statusFilterOptions"
-        value-key="value"
-      />
-      <USelect
-        v-model="modeFilter"
-        class="mode-filter"
-        :items="modeFilterOptions"
-        value-key="value"
-      />
+      <span class="list-count">{{ teamsCountLabel }}</span>
+      <div class="list-toolbar__filters">
+        <UInput
+          v-model="searchQuery"
+          class="search-input"
+          icon="i-lucide-search"
+          :placeholder="t('teams.searchPh')"
+        />
+        <USelect
+          v-model="statusFilter"
+          class="status-filter"
+          :items="statusFilterOptions"
+          value-key="value"
+        />
+        <USelect
+          v-model="modeFilter"
+          class="mode-filter"
+          :items="modeFilterOptions"
+          value-key="value"
+        />
+      </div>
+      <details class="canvas-tip">
+        <summary>{{ t('teams.canvasGuideSummary') }}</summary>
+        <p>{{ t('teams.canvasGuide') }}</p>
+      </details>
     </div>
 
     <div v-if="loading" class="cf-panel">
@@ -712,6 +717,13 @@ const filteredTeams = computed(() => {
   })
 })
 
+const teamsCountLabel = computed(() => {
+  const total = teams.value.length
+  const shown = filteredTeams.value.length
+  if (shown === total) return t('teams.count', { n: total })
+  return t('teams.countFiltered', { shown, total })
+})
+
 /** 新建：备用工人仅可选已选工人成员 */
 const createFallbackItems = computed(() => {
   const allowed = new Set(form.member_agent_ids || [])
@@ -1269,30 +1281,61 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
 }
-.canvas-guide {
-  margin: -4px 0 14px;
-  font-size: 0.8rem;
-  line-height: 1.45;
-  color: var(--cf-ink-soft);
-}
 .list-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   margin-bottom: 12px;
 }
 .list-count {
-  font-size: 13px;
-  opacity: 0.7;
-  margin-right: 4px;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cf-ink-soft);
+  white-space: nowrap;
+}
+.list-toolbar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 .search-input {
-  width: min(240px, 100%);
+  width: min(220px, 100%);
 }
 .status-filter,
 .mode-filter {
-  width: 140px;
+  width: 120px;
+}
+.canvas-tip {
+  margin-left: auto;
+  max-width: min(420px, 100%);
+  font-size: 0.75rem;
+  color: var(--cf-ink-soft);
+}
+.canvas-tip summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.canvas-tip summary::-webkit-details-marker {
+  display: none;
+}
+.canvas-tip summary::after {
+  content: ' ▾';
+  opacity: 0.6;
+}
+.canvas-tip[open] summary::after {
+  content: ' ▴';
+}
+.canvas-tip p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+  white-space: normal;
 }
 .team-grid {
   display: grid;
