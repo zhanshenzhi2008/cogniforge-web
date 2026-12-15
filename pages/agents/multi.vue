@@ -16,7 +16,6 @@
     <AgentsSectionTabs />
 
     <div v-if="!loading && teams.length > 0" class="list-toolbar">
-      <span class="list-count">{{ teamsCountLabel }}</span>
       <div class="list-toolbar__filters">
         <UInput
           v-model="searchQuery"
@@ -37,10 +36,13 @@
           value-key="value"
         />
       </div>
-      <details class="canvas-tip">
-        <summary>{{ t('teams.canvasGuideSummary') }}</summary>
-        <p>{{ t('teams.canvasGuide') }}</p>
-      </details>
+      <div class="list-toolbar__meta">
+        <details class="canvas-tip">
+          <summary>{{ t('teams.canvasGuideSummary') }}</summary>
+          <p>{{ t('teams.canvasGuide') }}</p>
+        </details>
+        <span class="list-count">{{ teamsCountLabel }}</span>
+      </div>
     </div>
 
     <div v-if="loading" class="cf-panel">
@@ -1283,37 +1285,49 @@ onMounted(() => {
 }
 .list-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: flex-start;
   gap: 10px;
   margin-bottom: 12px;
+  min-width: 0;
+}
+.list-toolbar__filters {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.list-toolbar__meta {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 .list-count {
-  flex-shrink: 0;
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   color: var(--cf-ink-soft);
   white-space: nowrap;
 }
-.list-toolbar__filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
 .search-input {
-  width: min(220px, 100%);
+  width: 200px;
+  max-width: 32vw;
+  flex-shrink: 1;
 }
 .status-filter,
 .mode-filter {
-  width: 120px;
+  width: 112px;
+  flex-shrink: 0;
 }
 .canvas-tip {
-  margin-left: auto;
-  max-width: min(420px, 100%);
+  position: relative;
   font-size: 0.75rem;
   color: var(--cf-ink-soft);
+}
+.canvas-tip[open] {
+  z-index: 2;
 }
 .canvas-tip summary {
   cursor: pointer;
@@ -1333,9 +1347,18 @@ onMounted(() => {
   content: ' ▴';
 }
 .canvas-tip p {
-  margin: 6px 0 0;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(360px, 70vw);
+  margin: 0;
+  padding: 8px 10px;
   line-height: 1.45;
   white-space: normal;
+  border-radius: 8px;
+  background: var(--cf-surface-solid, var(--ui-bg, #fff));
+  border: 1px solid color-mix(in srgb, var(--cf-ink) 10%, transparent);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--cf-ink) 12%, transparent);
 }
 .team-grid {
   display: grid;

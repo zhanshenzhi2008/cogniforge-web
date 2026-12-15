@@ -196,6 +196,11 @@ export const M = {
   'dash.activityEmpty': { 'zh-CN': '暂无最近动态', 'en-US': 'No recent activity' },
   'dash.activityHint': { 'zh-CN': '运行、编辑和事件会显示在这里。', 'en-US': 'Your runs, edits, and events will show up here.' },
   'dash.stat.agents': { 'zh-CN': '智能体', 'en-US': 'Agents' },
+  'dash.stat.agentsLabel': { 'zh-CN': '智能体 / 多智能体', 'en-US': 'Agents / Multi-agent' },
+  'dash.stat.agentsCaption': {
+    'zh-CN': '↑ {agents} 个 · {teams} 组',
+    'en-US': '↑ {agents} agents · {teams} groups',
+  },
   'dash.stat.flows': { 'zh-CN': '工作流', 'en-US': 'Flows' },
   'dash.stat.knowledge': { 'zh-CN': '知识库', 'en-US': 'Knowledge Bases' },
   'dash.stat.keys': { 'zh-CN': 'API 密钥', 'en-US': 'API Keys' },
@@ -1604,6 +1609,10 @@ export const M = {
   },
   'editor.rollbackOk': { 'zh-CN': '已回滚到 v{version}', 'en-US': 'Restored v{version}' },
   'editor.debugFromNode': { 'zh-CN': '从此调试', 'en-US': 'Debug from here' },
+  'editor.debugFromNodeTip': {
+    'zh-CN': '从当前节点开始调试（跳过上游）；与整图「运行」不同',
+    'en-US': 'Debug starting at this node (skip upstream); not the same as full Run',
+  },
   'editor.debugFromNodeStarted': { 'zh-CN': '已从「{node}」开始调试（前面节点已跳过）', 'en-US': 'Debugging from “{node}” (upstream skipped)' },
   'editor.debugFromNodeSeeded': {
     'zh-CN': '已从「{node}」开始调试，并尝试灌入上次上游输出',

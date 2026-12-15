@@ -134,7 +134,7 @@
           class="debug-trigger"
           :class="{ 'is-active-run': hasActiveExecution && !showDebugPanel }"
         >
-          <CfButton tone="icon" icon="i-lucide-bug" @click="toggleDebugPanel">
+          <CfButton tone="icon" :icon="CF_ICONS.debug" @click="toggleDebugPanel">
             {{ t('editor.debug') }}
           </CfButton>
           <span
@@ -1133,9 +1133,10 @@
             <CfButton
               v-if="selectedNode && selectedNode.type !== 'start'"
               tone="secondary"
-              icon="i-lucide-play"
+              :icon="CF_ICONS.debug"
               :loading="isDebugging"
               :disabled="isSmokeTest"
+              :tip="t('editor.debugFromNodeTip')"
               @click="debugFromSelectedNode"
             >
               {{ t('editor.debugFromNode') }}
@@ -1213,7 +1214,7 @@
         <div class="debug-actions">
           <CfButton
             tone="primary"
-            icon="i-lucide-bug"
+            :icon="CF_ICONS.debug"
             :loading="isDebugging"
             :disabled="isSmokeTest"
             @click="startDebug"
@@ -1554,6 +1555,7 @@ import {
   findUnreachableNodes,
 } from '@/utils/workflowReachability'
 import { safeReturnPath } from '@/utils/returnTo'
+import { CF_ICONS } from '~/constants/icons'
 
 import { useRoute } from 'vue-router'
 import { useWorkflows, type WorkflowDefinition, type WorkflowVersionSnap, type WorkflowSchedule } from '@/composables/useWorkflows'
