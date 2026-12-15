@@ -130,6 +130,12 @@
         >
           {{ t('editor.tidyLayout') }}
         </CfButton>
+        <CfButton
+          tone="icon"
+          :icon="paletteCollapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'"
+          :tip="paletteCollapsed ? t('editor.showPalette') : t('editor.hidePalette')"
+          @click="paletteCollapsed = !paletteCollapsed"
+        />
         <span
           class="debug-trigger"
           :class="{ 'is-active-run': hasActiveExecution && !showDebugPanel }"
@@ -178,14 +184,6 @@
       <span v-else-if="isPolling" class="exec-bar__msg">{{ t('editor.polling') }}</span>
       <div class="exec-bar__actions">
         <CfButton
-          tone="secondary"
-          size="sm"
-          icon="i-lucide-panel-right"
-          @click="openDebugPanel"
-        >
-          {{ t('editor.debugDockOpen') }}
-        </CfButton>
-        <CfButton
           v-if="currentExecution.status === 'waiting' && (currentExecution.wait_reason || 'approval') === 'approval'"
           tone="primary"
           size="sm"
@@ -228,19 +226,43 @@
     </div>
 
     <div class="editor-container">
-      <div class="node-palette">
-        <div class="palette-title">{{ t('editor.nodes') }}</div>
-        <p class="palette-hint">{{ t('editor.connectHint') }}</p>
-        <div
-          v-for="type in nodeTypes"
-          :key="type"
-          class="palette-item"
-          :data-type="type"
-        >
-          <UIcon :name="getNodeIcon(type)" class="size-4" />
-          {{ getNodeLabel(type) }}
+      <aside
+        v-show="!paletteCollapsed"
+        class="node-palette"
+        :style="{ width: `${paletteWidth}px` }"
+        aria-label="palette"
+      >
+        <div class="pane-head">
+          <div class="palette-title">{{ t('editor.nodes') }}</div>
+          <CfButton
+            tone="icon"
+            size="sm"
+            icon="i-lucide-panel-left-close"
+            :tip="t('editor.hidePalette')"
+            @click="paletteCollapsed = true"
+          />
         </div>
-      </div>
+        <p class="palette-hint">{{ t('editor.connectHint') }}</p>
+        <div class="palette-scroll">
+          <div
+            v-for="type in nodeTypes"
+            :key="type"
+            class="palette-item"
+            :data-type="type"
+          >
+            <UIcon :name="getNodeIcon(type)" class="size-4" />
+            {{ getNodeLabel(type) }}
+          </div>
+        </div>
+      </aside>
+      <div
+        v-if="!paletteCollapsed"
+        class="pane-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        :title="t('editor.resizePane')"
+        @mousedown="startResizePalette"
+      />
 
       <div ref="canvasRef" class="canvas-container">
         <ClientOnly>
@@ -260,6 +282,391 @@
           </template>
         </ClientOnly>
       </div>
+
+      <div
+        v-if="showDebugPanel"
+        class="pane-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        :title="t('editor.resizePane')"
+        @mousedown="startResizeDebug"
+      />
+
+      <aside
+        v-if="showDebugPanel"
+        class="debug-panel"
+        :style="{ width: `${debugWidth}px` }"
+        aria-label="debug"
+      >
+        <div class="debug-header">
+          <h4>{{ t('editor.debugPanelTitle') }}</h4>
+          <div class="debug-header__actions">
+            <span class="debug-history-trigger">
+              <CfButton
+                tone="icon"
+                size="sm"
+                icon="i-lucide-scroll-text"
+                :tip="t('editor.debugRunHistoryTip')"
+                @click="toggleRunHistory"
+              />
+              <span
+                v-if="historyItems.length"
+                class="debug-history-trigger__badge"
+              >{{ historyItems.length }}</span>
+            </span>
+            <CfButton
+              tone="secondary"
+              size="sm"
+              icon="i-lucide-x"
+              @click="closeDebugPanel"
+            >
+              {{ t('common.close') }}
+            </CfButton>
+          </div>
+        </div>
+
+        <div v-if="showRunHistory" class="debug-history-overlay" aria-label="run-history">
+          <div class="debug-history-overlay__head">
+            <strong>{{ t('editor.debugRunHistoryTitle') }}</strong>
+            <div class="debug-header__actions">
+              <CfButton
+                tone="icon"
+                size="sm"
+                icon="i-lucide-refresh-cw"
+                :tip="t('editor.debugRefreshLogs')"
+                @click="loadExecutionHistory"
+              />
+              <CfButton
+                tone="icon"
+                size="sm"
+                icon="i-lucide-x"
+                @click="showRunHistory = false"
+              />
+            </div>
+          </div>
+          <p class="debug-hint debug-hint--compact">{{ t('editor.debugRunHistoryHint') }}</p>
+          <div v-if="historyItems.length === 0" class="debug-empty">{{ t('editor.debugHistoryEmpty') }}</div>
+          <button
+            v-if="staleActiveExecIds.length >= 2"
+            type="button"
+            class="debug-log-cancel-all"
+            :disabled="cancellingAllStuck"
+            @click="cancelAllStuckExecutions"
+          >
+            <UIcon name="i-lucide-square" class="size-3.5" />
+            <span>{{ t('editor.cancelAllStuckRuns', { n: staleActiveExecIds.length }) }}</span>
+          </button>
+          <div class="debug-history-overlay__list">
+            <div
+              v-for="row in historyItems"
+              :key="row.item.id"
+              class="debug-log-item"
+              :class="[
+                row.item.status,
+                {
+                  'is-selected': currentExecution?.id === row.item.id,
+                  'is-stale': row.stale,
+                },
+              ]"
+            >
+              <button
+                type="button"
+                class="debug-log-item__main"
+                @click="onPickHistoryRun(row.item.id)"
+              >
+                <div class="debug-log-row">
+                  <span class="debug-log-index">#{{ row.index }}</span>
+                  <span class="debug-status-dot" :class="row.item.status" />
+                  <span class="debug-log-status">{{ execStatusLabel(row.item.status) }}</span>
+                  <span class="debug-log-time">{{ formatExecTime(row.item) }}</span>
+                </div>
+                <div class="debug-log-message">{{ row.primary }}</div>
+                <div v-if="row.secondary" class="debug-log-secondary">{{ row.secondary }}</div>
+                <div class="debug-log-id" :title="row.item.id">{{ shortExecId(row.item.id) }}</div>
+              </button>
+              <div class="debug-log-item__actions">
+                <button
+                  v-if="formatExecutionInputJson(row.item.input)"
+                  type="button"
+                  class="debug-reuse-input"
+                  :title="t('editor.debugReuseInputHint')"
+                  @click.stop="reuseExecutionInput(row.item.input)"
+                >
+                  <UIcon name="i-lucide-clipboard-paste" class="size-3.5" />
+                  <span>{{ t('editor.debugReuseInput') }}</span>
+                </button>
+                <button
+                  v-if="row.cancellable"
+                  type="button"
+                  class="debug-log-cancel"
+                  :class="{ 'debug-log-cancel--stale': row.stale }"
+                  :disabled="cancellingExecId === row.item.id"
+                  :title="t('editor.cancelRun')"
+                  @click.stop="cancelHistoryExecution(row.item.id)"
+                >
+                  <UIcon name="i-lucide-square" class="size-3.5" />
+                  <span>{{ row.stale ? t('editor.cancelStuckRun') : t('editor.cancelRun') }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="debug-body">
+          <p class="debug-hint">{{ t('editor.debugPanelHint') }}</p>
+
+          <details
+            class="debug-input-fold"
+            :open="debugInputOpen"
+            @toggle="onDebugInputToggle"
+          >
+            <summary class="debug-input-fold__summary">{{ t('editor.debugInput') }}</summary>
+            <div class="debug-section debug-section--flush">
+              <p v-if="startVariables.length" class="debug-hint debug-hint--compact">{{ t('editor.debugInputFromStart') }}</p>
+              <div v-if="startVariables.length" class="debug-var-form">
+                <div
+                  v-for="v in startVariables"
+                  :key="v.name"
+                  class="field"
+                >
+                  <label class="field__label">
+                    {{ v.name }}
+                    <span v-if="v.required" class="debug-var-req">*</span>
+                    <span v-if="v.description" class="debug-var-desc"> · {{ v.description }}</span>
+                  </label>
+                  <UInput
+                    v-if="v.type !== 'boolean'"
+                    v-model="debugForm[v.name]"
+                    class="w-full"
+                    :type="v.type === 'number' ? 'number' : 'text'"
+                    :placeholder="v.default != null && v.default !== '' ? String(v.default) : v.name"
+                    @update:model-value="syncDebugInputFromForm"
+                  />
+                  <label v-else class="start-var-req">
+                    <input
+                      v-model="debugForm[v.name]"
+                      type="checkbox"
+                      @change="syncDebugInputFromForm"
+                    >
+                    {{ t('editor.startVarBool') }}
+                  </label>
+                </div>
+              </div>
+              <details class="debug-json-details" :open="!startVariables.length">
+                <summary>{{ t('editor.debugInputJson') }}</summary>
+                <UTextarea
+                  v-model="debugInput"
+                  class="w-full font-mono text-xs"
+                  :rows="6"
+                  :placeholder='`{\n  "query": "你好"\n}`'
+                  @update:model-value="syncDebugFormFromInput"
+                />
+              </details>
+              <label class="debug-seed-opt">
+                <input v-model="seedUpstreamOnDebugFrom" type="checkbox">
+                <span>{{ t('editor.debugSeedUpstream') }}</span>
+              </label>
+              <p class="debug-hint debug-hint--compact">{{ t('editor.debugSeedUpstreamHint') }}</p>
+            </div>
+          </details>
+
+          <div class="debug-actions">
+            <CfButton
+              tone="primary"
+              :icon="CF_ICONS.debug"
+              :loading="isDebugging"
+              :disabled="isSmokeTest"
+              @click="startDebug()"
+            >
+              {{ t('editor.debugStart') }}
+            </CfButton>
+          </div>
+
+          <div v-if="currentExecution" class="debug-section">
+            <div class="debug-section-title">{{ t('editor.debugThisRun') }}</div>
+            <div class="debug-status" :data-status="currentExecution.status">
+              <span
+                class="debug-status-dot"
+                :class="currentExecution.status"
+              />
+              <span>{{ execStatusLabel(currentExecution.status) }}</span>
+              <span v-if="currentExecution.id" class="debug-log-time" :title="currentExecution.id">
+                {{ shortExecId(currentExecution.id) }}
+              </span>
+            </div>
+            <p v-if="execRunDurationLabel" class="debug-meta">{{ execRunDurationLabel }}</p>
+            <div v-if="execInputPreview || currentExecution.input" class="debug-meta debug-meta--input">
+              <span v-if="execInputPreview">{{ t('editor.debugInputPreview', { text: execInputPreview }) }}</span>
+              <button
+                v-if="formatExecutionInputJson(currentExecution.input)"
+                type="button"
+                class="debug-reuse-input"
+                :title="t('editor.debugReuseInputHint')"
+                @click="reuseExecutionInput(currentExecution.input)"
+              >
+                <UIcon name="i-lucide-clipboard-paste" class="size-3.5" />
+                <span>{{ t('editor.debugReuseInput') }}</span>
+              </button>
+            </div>
+            <p v-if="currentExecution.current_node" class="debug-meta">
+              {{ t('editor.debugAtNode', { name: nodeDisplayName(currentExecution.current_node) }) }}
+            </p>
+            <p
+              v-if="currentExecution.status === 'waiting'"
+              class="debug-wait-msg"
+            >
+              {{ t('editor.waitingBanner', {
+                reason: currentExecution.wait_reason || 'approval',
+                msg: currentExecution.error || '',
+              }) }}
+            </p>
+            <p v-else-if="currentExecution.error" class="debug-error">{{ currentExecution.error }}</p>
+
+            <div
+              v-if="currentExecution.status === 'waiting'"
+              class="debug-wait-actions"
+            >
+              <p class="debug-wait-actions__label">{{ t('editor.debugWaitActions') }}</p>
+              <div class="debug-actions">
+                <CfButton
+                  v-if="(currentExecution.wait_reason || 'approval') === 'approval'"
+                  tone="primary"
+                  size="sm"
+                  icon="i-lucide-check"
+                  :loading="approving"
+                  @click="handleApprove"
+                >
+                  {{ t('editor.approve') }}
+                </CfButton>
+                <CfButton
+                  v-if="(currentExecution.wait_reason || 'approval') === 'approval'"
+                  tone="danger"
+                  size="sm"
+                  icon="i-lucide-x"
+                  :loading="rejecting"
+                  @click="handleReject"
+                >
+                  {{ t('editor.reject') }}
+                </CfButton>
+                <CfButton
+                  tone="secondary"
+                  size="sm"
+                  icon="i-lucide-play"
+                  :loading="resuming"
+                  @click="handleResume"
+                >
+                  {{ t('editor.resume') }}
+                </CfButton>
+                <CfButton
+                  tone="secondary"
+                  size="sm"
+                  icon="i-lucide-square"
+                  @click="cancelDebug"
+                >
+                  {{ t('editor.cancelRun') }}
+                </CfButton>
+              </div>
+            </div>
+            <div
+              v-else-if="['running', 'debugging', 'pending'].includes(currentExecution.status)"
+              class="debug-actions"
+            >
+              <CfButton
+                tone="secondary"
+                size="sm"
+                icon="i-lucide-square"
+                @click="cancelDebug"
+              >
+                {{ t('editor.cancelRun') }}
+              </CfButton>
+            </div>
+
+            <div v-if="liveStreamProgress" class="debug-section debug-stream">
+              <div class="debug-section-title">{{ t('editor.debugStreamLive') }}</div>
+              <p class="debug-hint debug-hint--compact">{{ t('editor.debugStreamLiveHint') }}</p>
+              <pre class="debug-stream__text">{{ liveStreamProgress }}</pre>
+            </div>
+
+            <div class="debug-timeline">
+              <div class="debug-section-title">{{ t('editor.debugTimeline') }}</div>
+              <p class="debug-hint debug-hint--compact">{{ t('editor.debugTimelineHint') }}</p>
+              <div v-if="execTimeline.length === 0" class="debug-empty">{{ t('editor.debugTimelineEmpty') }}</div>
+              <button
+                v-for="(step, idx) in execTimeline"
+                :key="step.key"
+                type="button"
+                class="debug-timeline__item"
+                :class="{ 'is-selected': selectedTimelineKey === step.key }"
+                :data-status="step.status"
+                @click="selectTimelineStep(step)"
+              >
+                <span class="debug-timeline__idx">{{ idx + 1 }}</span>
+                <span class="debug-status-dot" :class="step.status" />
+                <div class="debug-timeline__body">
+                  <div class="debug-timeline__title">
+                    <UIcon :name="getNodeIcon(step.nodeType)" class="size-3.5" />
+                    <span>{{ step.label }}</span>
+                    <span class="debug-timeline__status">{{ execStatusLabel(step.status) }}</span>
+                  </div>
+                  <div v-if="step.note" class="debug-timeline__note">{{ step.note }}</div>
+                </div>
+              </button>
+              <div v-if="selectedTimelineStep" class="debug-step-summary">
+                <div class="debug-step-summary__head">
+                  <div class="debug-section-title">{{ t('editor.debugStepSummary') }}</div>
+                  <button
+                    v-if="selectedTimelineStep.outputCopy || selectedTimelineStep.error"
+                    type="button"
+                    class="debug-copy-btn"
+                    :title="t('editor.debugCopyHint')"
+                    @click="copyDebugText(selectedTimelineStep.outputCopy || selectedTimelineStep.error || '')"
+                  >
+                    <UIcon name="i-lucide-copy" class="size-3.5" />
+                    <span>{{ t('editor.debugCopy') }}</span>
+                  </button>
+                </div>
+                <dl class="debug-step-summary__meta">
+                  <div>
+                    <dt>{{ t('editor.debugStepStatus') }}</dt>
+                    <dd>{{ execStatusLabel(selectedTimelineStep.status) }}</dd>
+                  </div>
+                  <div v-if="selectedTimelineStep.durationMs != null && selectedTimelineStep.durationMs > 0">
+                    <dt>{{ t('editor.debugStepDuration') }}</dt>
+                    <dd>{{ t('editor.debugTimelineMs', { ms: selectedTimelineStep.durationMs }) }}</dd>
+                  </div>
+                </dl>
+                <p v-if="selectedTimelineStep.error" class="debug-step-summary__error">
+                  {{ selectedTimelineStep.error }}
+                </p>
+                <pre
+                  v-if="selectedTimelineStep.outputPreview"
+                  class="debug-step-summary__out"
+                >{{ selectedTimelineStep.outputPreview }}</pre>
+                <p
+                  v-else-if="!selectedTimelineStep.error"
+                  class="debug-hint debug-hint--compact"
+                >{{ t('editor.debugStepNoOutput') }}</p>
+              </div>
+            </div>
+
+            <div v-if="currentExecution.output" class="debug-output">
+              <div class="debug-step-summary__head">
+                <div class="debug-section-title">{{ t('editor.debugOutput') }}</div>
+                <button
+                  type="button"
+                  class="debug-copy-btn"
+                  :title="t('editor.debugCopyHint')"
+                  @click="copyDebugText(formatExecutionOutputForCopy(currentExecution.output))"
+                >
+                  <UIcon name="i-lucide-copy" class="size-3.5" />
+                  <span>{{ t('editor.debugCopy') }}</span>
+                </button>
+              </div>
+              <pre>{{ truncateText(String(currentExecution.output), 800) }}</pre>
+            </div>
+          </div>
+        </div>
+      </aside>
     </div>
 
     <CfModal
@@ -576,17 +983,24 @@
               value-key="value"
               @update:model-value="(v: string) => { if (v) nodeConfig.agentId = v }"
             />
-            <UInput
-              v-model="nodeConfig.agentId"
-              class="w-full"
-              :class="{ 'mt-2': agentOptions.length }"
-              :placeholder="t('editor.agentIdTemplatePh')"
-            />
-            <p class="field__hint">{{ t('editor.agentIdHint') }}</p>
+            <p v-if="agentBindIsTemplate" class="field__hint">{{ t('editor.agentBoundTemplate', { expr: nodeConfig.agentId }) }}</p>
+            <p v-else-if="nodeConfig.agentId && !agentSelectValue" class="field__hint field__hint--warn">
+              {{ t('editor.agentBoundUnknown') }}
+            </p>
             <p v-if="!agentOptions.length" class="field__hint">
               {{ t('editor.agentPickEmptyHint') }}
               <NuxtLink to="/agents/new" class="field__link" target="_blank">{{ t('editor.agentGoCreate') }}</NuxtLink>
             </p>
+            <p v-else class="field__hint">{{ t('editor.agentPickHint') }}</p>
+            <details class="bind-advanced" :open="agentBindNeedsAdvanced">
+              <summary>{{ t('editor.agentIdAdvanced') }}</summary>
+              <UInput
+                v-model="nodeConfig.agentId"
+                class="w-full mt-2"
+                :placeholder="t('editor.agentIdTemplatePh')"
+              />
+              <p class="field__hint">{{ t('editor.agentIdHint') }}</p>
+            </details>
           </div>
           <div v-if="selectedNode.type === 'agent'" class="field">
             <label class="field__label">{{ t('editor.userPrompt') }}</label>
@@ -611,13 +1025,10 @@
               value-key="value"
               @update:model-value="(v: string) => { if (v) nodeConfig.teamId = v }"
             />
-            <UInput
-              v-model="nodeConfig.teamId"
-              class="w-full"
-              :class="{ 'mt-2': teamOptions.length }"
-              :placeholder="t('editor.teamIdTemplatePh')"
-            />
-            <p class="field__hint">{{ t('editor.teamIdHint') }}</p>
+            <p v-if="teamBindIsTemplate" class="field__hint">{{ t('editor.teamBoundTemplate', { expr: nodeConfig.teamId }) }}</p>
+            <p v-else-if="nodeConfig.teamId && !teamSelectValue" class="field__hint field__hint--warn">
+              {{ t('editor.teamBoundUnknown') }}
+            </p>
             <p v-if="teamInactiveWarning" class="field__hint field__hint--warn">
               {{ teamInactiveWarning }}
               <NuxtLink to="/agents/multi" class="field__link" target="_blank">{{ t('editor.teamGoEnable') }}</NuxtLink>
@@ -627,6 +1038,15 @@
               <NuxtLink to="/agents/multi" class="field__link" target="_blank">{{ t('editor.teamGoCreate') }}</NuxtLink>
             </p>
             <p v-else class="field__hint">{{ t('editor.teamPickHint') }}</p>
+            <details class="bind-advanced" :open="teamBindNeedsAdvanced">
+              <summary>{{ t('editor.teamIdAdvanced') }}</summary>
+              <UInput
+                v-model="nodeConfig.teamId"
+                class="w-full mt-2"
+                :placeholder="t('editor.teamIdTemplatePh')"
+              />
+              <p class="field__hint">{{ t('editor.teamIdHint') }}</p>
+            </details>
           </div>
           <div v-if="selectedNode.type === 'team'" class="field">
             <label class="field__label">{{ t('editor.teamTask') }}</label>
@@ -1147,353 +1567,6 @@
         </div>
       </template>
     </USlideover>
-
-    <!-- 工作流调试侧栏：填输入 JSON → 试跑 → 看节点高亮与历史 -->
-    <aside v-if="showDebugPanel" class="debug-panel" aria-label="debug">
-      <div class="debug-header">
-        <h4>{{ t('editor.debugPanelTitle') }}</h4>
-        <CfButton
-          tone="secondary"
-          size="sm"
-          icon="i-lucide-x"
-          @click="showDebugPanel = false"
-        >
-          {{ t('common.close') }}
-        </CfButton>
-      </div>
-      <div class="debug-body">
-        <p class="debug-hint">{{ t('editor.debugPanelHint') }}</p>
-        <div class="debug-section">
-          <div class="debug-section-title">{{ t('editor.debugInput') }}</div>
-          <p v-if="startVariables.length" class="debug-hint debug-hint--compact">{{ t('editor.debugInputFromStart') }}</p>
-          <div v-if="startVariables.length" class="debug-var-form">
-            <div
-              v-for="v in startVariables"
-              :key="v.name"
-              class="field"
-            >
-              <label class="field__label">
-                {{ v.name }}
-                <span v-if="v.required" class="debug-var-req">*</span>
-                <span v-if="v.description" class="debug-var-desc"> · {{ v.description }}</span>
-              </label>
-              <UInput
-                v-if="v.type !== 'boolean'"
-                v-model="debugForm[v.name]"
-                class="w-full"
-                :type="v.type === 'number' ? 'number' : 'text'"
-                :placeholder="v.default != null && v.default !== '' ? String(v.default) : v.name"
-                @update:model-value="syncDebugInputFromForm"
-              />
-              <label v-else class="start-var-req">
-                <input
-                  v-model="debugForm[v.name]"
-                  type="checkbox"
-                  @change="syncDebugInputFromForm"
-                >
-                {{ t('editor.startVarBool') }}
-              </label>
-            </div>
-          </div>
-          <details class="debug-json-details" :open="!startVariables.length">
-            <summary>{{ t('editor.debugInputJson') }}</summary>
-            <UTextarea
-              v-model="debugInput"
-              class="w-full font-mono text-xs"
-              :rows="6"
-              :placeholder='`{\n  "query": "你好"\n}`'
-              @update:model-value="syncDebugFormFromInput"
-            />
-          </details>
-        </div>
-        <label class="debug-seed-opt">
-          <input v-model="seedUpstreamOnDebugFrom" type="checkbox">
-          <span>{{ t('editor.debugSeedUpstream') }}</span>
-        </label>
-        <p class="debug-hint debug-hint--compact">{{ t('editor.debugSeedUpstreamHint') }}</p>
-        <div class="debug-actions">
-          <CfButton
-            tone="primary"
-            :icon="CF_ICONS.debug"
-            :loading="isDebugging"
-            :disabled="isSmokeTest"
-            @click="startDebug"
-          >
-            {{ t('editor.debugStart') }}
-          </CfButton>
-          <CfButton
-            tone="secondary"
-            icon="i-lucide-refresh-cw"
-            @click="loadExecutionHistory"
-          >
-            {{ t('editor.debugRefreshLogs') }}
-          </CfButton>
-        </div>
-        <!-- 主区：只聚焦「这一次」试跑；审批/步骤都属于它 -->
-        <div v-if="currentExecution" class="debug-section">
-          <div class="debug-section-title">{{ t('editor.debugThisRun') }}</div>
-          <p class="debug-hint debug-hint--compact">{{ t('editor.debugThisRunHint') }}</p>
-          <div class="debug-status" :data-status="currentExecution.status">
-            <span
-              class="debug-status-dot"
-              :class="currentExecution.status"
-            />
-            <span>{{ execStatusLabel(currentExecution.status) }}</span>
-            <span v-if="currentExecution.id" class="debug-log-time" :title="currentExecution.id">
-              {{ shortExecId(currentExecution.id) }}
-            </span>
-          </div>
-          <p v-if="execRunDurationLabel" class="debug-meta">{{ execRunDurationLabel }}</p>
-          <div v-if="execInputPreview || currentExecution.input" class="debug-meta debug-meta--input">
-            <span v-if="execInputPreview">{{ t('editor.debugInputPreview', { text: execInputPreview }) }}</span>
-            <button
-              v-if="formatExecutionInputJson(currentExecution.input)"
-              type="button"
-              class="debug-reuse-input"
-              :title="t('editor.debugReuseInputHint')"
-              @click="reuseExecutionInput(currentExecution.input)"
-            >
-              <UIcon name="i-lucide-clipboard-paste" class="size-3.5" />
-              <span>{{ t('editor.debugReuseInput') }}</span>
-            </button>
-          </div>
-          <p v-if="currentExecution.current_node" class="debug-meta">
-            {{ t('editor.debugAtNode', { name: nodeDisplayName(currentExecution.current_node) }) }}
-          </p>
-          <p
-            v-if="currentExecution.status === 'waiting'"
-            class="debug-wait-msg"
-          >
-            {{ t('editor.waitingBanner', {
-              reason: currentExecution.wait_reason || 'approval',
-              msg: currentExecution.error || '',
-            }) }}
-          </p>
-          <p v-else-if="currentExecution.error" class="debug-error">{{ currentExecution.error }}</p>
-
-          <div
-            v-if="currentExecution.status === 'waiting'"
-            class="debug-wait-actions"
-          >
-            <p class="debug-wait-actions__label">{{ t('editor.debugWaitActions') }}</p>
-            <div class="debug-actions">
-              <CfButton
-                v-if="(currentExecution.wait_reason || 'approval') === 'approval'"
-                tone="primary"
-                size="sm"
-                icon="i-lucide-check"
-                :loading="approving"
-                @click="handleApprove"
-              >
-                {{ t('editor.approve') }}
-              </CfButton>
-              <CfButton
-                v-if="(currentExecution.wait_reason || 'approval') === 'approval'"
-                tone="danger"
-                size="sm"
-                icon="i-lucide-x"
-                :loading="rejecting"
-                @click="handleReject"
-              >
-                {{ t('editor.reject') }}
-              </CfButton>
-              <CfButton
-                tone="secondary"
-                size="sm"
-                icon="i-lucide-play"
-                :loading="resuming"
-                @click="handleResume"
-              >
-                {{ t('editor.resume') }}
-              </CfButton>
-              <CfButton
-                tone="secondary"
-                size="sm"
-                icon="i-lucide-square"
-                @click="cancelDebug"
-              >
-                {{ t('editor.cancelRun') }}
-              </CfButton>
-            </div>
-          </div>
-          <div
-            v-else-if="['running', 'debugging', 'pending'].includes(currentExecution.status)"
-            class="debug-actions"
-          >
-            <CfButton
-              tone="secondary"
-              size="sm"
-              icon="i-lucide-square"
-              @click="cancelDebug"
-            >
-              {{ t('editor.cancelRun') }}
-            </CfButton>
-          </div>
-
-          <div v-if="liveStreamProgress" class="debug-section debug-stream">
-            <div class="debug-section-title">{{ t('editor.debugStreamLive') }}</div>
-            <p class="debug-hint debug-hint--compact">{{ t('editor.debugStreamLiveHint') }}</p>
-            <pre class="debug-stream__text">{{ liveStreamProgress }}</pre>
-          </div>
-
-          <div class="debug-timeline">
-            <div class="debug-section-title">{{ t('editor.debugTimeline') }}</div>
-            <p class="debug-hint debug-hint--compact">{{ t('editor.debugTimelineHint') }}</p>
-            <div v-if="execTimeline.length === 0" class="debug-empty">{{ t('editor.debugTimelineEmpty') }}</div>
-            <button
-              v-for="(step, idx) in execTimeline"
-              :key="step.key"
-              type="button"
-              class="debug-timeline__item"
-              :class="{ 'is-selected': selectedTimelineKey === step.key }"
-              :data-status="step.status"
-              @click="selectTimelineStep(step)"
-            >
-              <span class="debug-timeline__idx">{{ idx + 1 }}</span>
-              <span class="debug-status-dot" :class="step.status" />
-              <div class="debug-timeline__body">
-                <div class="debug-timeline__title">
-                  <UIcon :name="getNodeIcon(step.nodeType)" class="size-3.5" />
-                  <span>{{ step.label }}</span>
-                  <span class="debug-timeline__status">{{ execStatusLabel(step.status) }}</span>
-                </div>
-                <div v-if="step.note" class="debug-timeline__note">{{ step.note }}</div>
-              </div>
-            </button>
-            <div v-if="selectedTimelineStep" class="debug-step-summary">
-              <div class="debug-step-summary__head">
-                <div class="debug-section-title">{{ t('editor.debugStepSummary') }}</div>
-                <button
-                  v-if="selectedTimelineStep.outputCopy || selectedTimelineStep.error"
-                  type="button"
-                  class="debug-copy-btn"
-                  :title="t('editor.debugCopyHint')"
-                  @click="copyDebugText(selectedTimelineStep.outputCopy || selectedTimelineStep.error || '')"
-                >
-                  <UIcon name="i-lucide-copy" class="size-3.5" />
-                  <span>{{ t('editor.debugCopy') }}</span>
-                </button>
-              </div>
-              <dl class="debug-step-summary__meta">
-                <div>
-                  <dt>{{ t('editor.debugStepStatus') }}</dt>
-                  <dd>{{ execStatusLabel(selectedTimelineStep.status) }}</dd>
-                </div>
-                <div v-if="selectedTimelineStep.durationMs != null && selectedTimelineStep.durationMs > 0">
-                  <dt>{{ t('editor.debugStepDuration') }}</dt>
-                  <dd>{{ t('editor.debugTimelineMs', { ms: selectedTimelineStep.durationMs }) }}</dd>
-                </div>
-              </dl>
-              <p v-if="selectedTimelineStep.error" class="debug-step-summary__error">
-                {{ selectedTimelineStep.error }}
-              </p>
-              <pre
-                v-if="selectedTimelineStep.outputPreview"
-                class="debug-step-summary__out"
-              >{{ selectedTimelineStep.outputPreview }}</pre>
-              <p
-                v-else-if="!selectedTimelineStep.error"
-                class="debug-hint debug-hint--compact"
-              >{{ t('editor.debugStepNoOutput') }}</p>
-            </div>
-          </div>
-
-          <div v-if="currentExecution.output" class="debug-output">
-            <div class="debug-step-summary__head">
-              <div class="debug-section-title">{{ t('editor.debugOutput') }}</div>
-              <button
-                type="button"
-                class="debug-copy-btn"
-                :title="t('editor.debugCopyHint')"
-                @click="copyDebugText(formatExecutionOutputForCopy(currentExecution.output))"
-              >
-                <UIcon name="i-lucide-copy" class="size-3.5" />
-                <span>{{ t('editor.debugCopy') }}</span>
-              </button>
-            </div>
-            <pre>{{ truncateText(String(currentExecution.output), 800) }}</pre>
-          </div>
-        </div>
-
-        <!-- 更早试跑：默认折叠，避免和「这一次」抢视线 -->
-        <div class="debug-section">
-          <button
-            type="button"
-            class="debug-history-toggle"
-            @click="showOlderRuns = !showOlderRuns"
-          >
-            <span>{{ t('editor.debugOlderRuns', { n: olderHistoryItems.length }) }}</span>
-            <UIcon :name="showOlderRuns ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-4" />
-          </button>
-          <p class="debug-hint debug-hint--compact">{{ t('editor.debugHistoryHint') }}</p>
-          <template v-if="showOlderRuns">
-            <div v-if="olderHistoryItems.length === 0" class="debug-empty">{{ t('editor.debugHistoryEmpty') }}</div>
-            <button
-              v-if="staleActiveExecIds.length >= 2"
-              type="button"
-              class="debug-log-cancel-all"
-              :disabled="cancellingAllStuck"
-              @click="cancelAllStuckExecutions"
-            >
-              <UIcon name="i-lucide-square" class="size-3.5" />
-              <span>{{ t('editor.cancelAllStuckRuns', { n: staleActiveExecIds.length }) }}</span>
-            </button>
-            <div
-              v-for="row in olderHistoryItems"
-              :key="row.item.id"
-              class="debug-log-item"
-              :class="[
-                row.item.status,
-                {
-                  'is-selected': currentExecution?.id === row.item.id,
-                  'is-stale': row.stale,
-                },
-              ]"
-            >
-              <button
-                type="button"
-                class="debug-log-item__main"
-                @click="selectHistoryExecution(row.item.id)"
-              >
-                <div class="debug-log-row">
-                  <span class="debug-log-index">#{{ row.index }}</span>
-                  <span class="debug-status-dot" :class="row.item.status" />
-                  <span class="debug-log-status">{{ execStatusLabel(row.item.status) }}</span>
-                  <span class="debug-log-time">{{ formatExecTime(row.item) }}</span>
-                </div>
-                <div class="debug-log-message">{{ row.primary }}</div>
-                <div v-if="row.secondary" class="debug-log-secondary">{{ row.secondary }}</div>
-                <div class="debug-log-id" :title="row.item.id">{{ shortExecId(row.item.id) }}</div>
-              </button>
-              <div class="debug-log-item__actions">
-                <button
-                  v-if="formatExecutionInputJson(row.item.input)"
-                  type="button"
-                  class="debug-reuse-input"
-                  :title="t('editor.debugReuseInputHint')"
-                  @click.stop="reuseExecutionInput(row.item.input)"
-                >
-                  <UIcon name="i-lucide-clipboard-paste" class="size-3.5" />
-                  <span>{{ t('editor.debugReuseInput') }}</span>
-                </button>
-                <button
-                  v-if="row.cancellable"
-                  type="button"
-                  class="debug-log-cancel"
-                  :class="{ 'debug-log-cancel--stale': row.stale }"
-                  :disabled="cancellingExecId === row.item.id"
-                  :title="t('editor.cancelRun')"
-                  @click.stop="cancelHistoryExecution(row.item.id)"
-                >
-                  <UIcon name="i-lucide-square" class="size-3.5" />
-                  <span>{{ row.stale ? t('editor.cancelStuckRun') : t('editor.cancelRun') }}</span>
-                </button>
-              </div>
-            </div>
-          </template>
-        </div>
-      </div>
-    </aside>
 
     <CfConfirmModal
       v-model:open="scheduleDeleteOpen"
@@ -2115,6 +2188,13 @@ const teamSelectValue = computed(() => {
   if (!cur || cur.includes('{{')) return undefined
   return teamOptions.value.some(o => o.value === cur) ? cur : undefined
 })
+const teamBindIsTemplate = computed(() => {
+  const cur = String(nodeConfig.teamId || '').trim()
+  return Boolean(cur && cur.includes('{{'))
+})
+const teamBindNeedsAdvanced = computed(() =>
+  Boolean(teamBindIsTemplate.value || (nodeConfig.teamId && !teamSelectValue.value)),
+)
 const teamInactiveWarning = computed(() => {
   const cur = String(nodeConfig.teamId || '').trim()
   if (!cur || cur.includes('{{')) return ''
@@ -2139,6 +2219,14 @@ const agentSelectValue = computed(() => {
   if (!cur || cur.includes('{{')) return undefined
   return agentOptions.value.some(o => o.value === cur) ? cur : undefined
 })
+const agentBindIsTemplate = computed(() => {
+  const cur = String(nodeConfig.agentId || '').trim()
+  return Boolean(cur && cur.includes('{{'))
+})
+/** 模板/未知 ID 时默认展开高级编辑，避免用户找不到改口 */
+const agentBindNeedsAdvanced = computed(() =>
+  Boolean(agentBindIsTemplate.value || (nodeConfig.agentId && !agentSelectValue.value)),
+)
 const kbList = ref<KnowledgeBase[]>([])
 const kbOptions = computed(() =>
   kbList.value.filter(k => k.id).map(k => ({ label: k.name || k.id, value: k.id })),
@@ -2256,6 +2344,81 @@ const showDebugPanel = ref(false)
 /** 从此调试时默认灌入最近一次试跑的上游输出 */
 const seedUpstreamOnDebugFrom = ref(true)
 const debugInput = ref('{}')
+/** 有当次试跑后默认收起输入，把一屏留给时间线 */
+const debugInputOpen = ref(true)
+const showRunHistory = ref(false)
+
+const PALETTE_W_KEY = 'cf-wf-palette-width'
+const DEBUG_W_KEY = 'cf-wf-debug-width'
+const PALETTE_COLLAPSE_KEY = 'cf-wf-palette-collapsed'
+const paletteWidth = ref(readStoredWidth(PALETTE_W_KEY, 168, 140, 360))
+const debugWidth = ref(readStoredWidth(DEBUG_W_KEY, 380, 280, 560))
+const paletteCollapsed = ref(readStoredBool(PALETTE_COLLAPSE_KEY, false))
+
+function readStoredWidth(key: string, fallback: number, min: number, max: number) {
+  if (!import.meta.client) return fallback
+  const n = Number(localStorage.getItem(key))
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(min, Math.round(n)))
+}
+function readStoredBool(key: string, fallback: boolean) {
+  if (!import.meta.client) return fallback
+  const v = localStorage.getItem(key)
+  if (v === null) return fallback
+  return v === '1' || v === 'true'
+}
+function persistWidth(key: string, n: number) {
+  if (!import.meta.client) return
+  localStorage.setItem(key, String(Math.round(n)))
+}
+watch(paletteCollapsed, (v) => {
+  if (import.meta.client) localStorage.setItem(PALETTE_COLLAPSE_KEY, v ? '1' : '0')
+})
+watch(paletteWidth, (v) => persistWidth(PALETTE_W_KEY, v))
+watch(debugWidth, (v) => persistWidth(DEBUG_W_KEY, v))
+
+function startResizePalette(e: MouseEvent) {
+  e.preventDefault()
+  const startX = e.clientX
+  const startW = paletteWidth.value
+  const onMove = (ev: MouseEvent) => {
+    paletteWidth.value = Math.min(360, Math.max(140, startW + (ev.clientX - startX)))
+  }
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove)
+    window.removeEventListener('mouseup', onUp)
+  }
+  window.addEventListener('mousemove', onMove)
+  window.addEventListener('mouseup', onUp)
+}
+function startResizeDebug(e: MouseEvent) {
+  e.preventDefault()
+  const startX = e.clientX
+  const startW = debugWidth.value
+  const onMove = (ev: MouseEvent) => {
+    // 右栏：向左拖加宽
+    debugWidth.value = Math.min(560, Math.max(280, startW - (ev.clientX - startX)))
+  }
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove)
+    window.removeEventListener('mouseup', onUp)
+  }
+  window.addEventListener('mousemove', onMove)
+  window.addEventListener('mouseup', onUp)
+}
+
+function onDebugInputToggle(e: Event) {
+  const el = e.target as HTMLDetailsElement
+  debugInputOpen.value = el.open
+}
+function toggleRunHistory() {
+  showRunHistory.value = !showRunHistory.value
+  if (showRunHistory.value) void loadExecutionHistory()
+}
+function closeDebugPanel() {
+  showDebugPanel.value = false
+  showRunHistory.value = false
+}
 
 // 必须在 showDebugPanel / debugInput 声明之后再 watch，否则 TDZ 导致整页白屏
 watch(startVariables, () => {
@@ -2263,13 +2426,19 @@ watch(startVariables, () => {
 }, { deep: true })
 
 watch(showDebugPanel, (open) => {
-  if (open) initDebugFormFromStartVars()
+  if (open) {
+    initDebugFormFromStartVars()
+    if (!currentExecution.value) debugInputOpen.value = true
+  } else {
+    showRunHistory.value = false
+  }
 })
 
 const currentExecution = ref<any>(null)
 const executionLogs = ref<any[]>([])
-/** 更早试跑默认折叠，主区只看这一次 */
-const showOlderRuns = ref(false)
+watch(currentExecution, (ex) => {
+  if (ex) debugInputOpen.value = false
+})
 const isDebugging = ref(false)
 const debugPollInterval = ref<number | null>(null)
 const execEventsAbort = ref<AbortController | null>(null)
@@ -4418,12 +4587,15 @@ function toggleDebugPanel() {
   showDebugPanel.value = !showDebugPanel.value
   if (showDebugPanel.value) {
     loadExecutionHistory()
+  } else {
+    showRunHistory.value = false
   }
 }
 
 function openDebugPanel() {
   showDebugPanel.value = true
-  loadExecutionHistory()
+  showRunHistory.value = false
+  void loadExecutionHistory()
 }
 
 const prepareDebugInput = (): Record<string, any> | null => {
@@ -4467,6 +4639,11 @@ const startDebug = async (startFromNode?: string) => {
   if (!ensureNoDeadEnds()) return
   if (!ensureReachableFromStart()) return
 
+  // @click 会把 MouseEvent 当成首参；只接受真正的节点 id 字符串
+  const fromNode = typeof startFromNode === 'string' && startFromNode.trim()
+    ? startFromNode.trim()
+    : undefined
+
   isDebugging.value = true
   executionLogs.value = []
   currentExecution.value = null
@@ -4486,10 +4663,10 @@ const startDebug = async (startFromNode?: string) => {
     }
 
     let seedExecutionId: string | undefined
-    if (startFromNode && seedUpstreamOnDebugFrom.value) {
+    if (fromNode && seedUpstreamOnDebugFrom.value) {
       seedExecutionId = resolveSeedExecutionId()
     }
-    const res = await debug(workflowId.value, input, undefined, startFromNode, seedExecutionId)
+    const res = await debug(workflowId.value, input, undefined, fromNode, seedExecutionId)
     if (res.error) {
       toast.add({ title: res.error, color: 'error' })
       isDebugging.value = false
@@ -4497,10 +4674,10 @@ const startDebug = async (startFromNode?: string) => {
     }
 
     toast.add({
-      title: startFromNode
+      title: fromNode
         ? (seedExecutionId
-            ? t('editor.debugFromNodeSeeded', { node: nodeDisplayName(startFromNode) || startFromNode })
-            : t('editor.debugFromNodeStarted', { node: nodeDisplayName(startFromNode) || startFromNode }))
+            ? t('editor.debugFromNodeSeeded', { node: nodeDisplayName(fromNode) || fromNode })
+            : t('editor.debugFromNodeStarted', { node: nodeDisplayName(fromNode) || fromNode }))
         : t('editor.debugStarted', { id: res.executionId }),
       color: 'success',
     })
@@ -4784,7 +4961,7 @@ function historySecondary(item: {
 
 /** 列表用：#1 = 最新一次 */
 const historyItems = computed(() => {
-  const list = (executionLogs.value || []).slice(0, 12)
+  const list = (executionLogs.value || []).slice(0, 30)
   return list.map((item, i) => ({
     item,
     index: i + 1,
@@ -4793,12 +4970,6 @@ const historyItems = computed(() => {
     cancellable: isActiveExecutionStatus(item.status),
     stale: isStaleActiveExecution(item),
   }))
-})
-
-/** 更早试跑：排除当前正在看的那一次 */
-const olderHistoryItems = computed(() => {
-  const curId = currentExecution.value?.id
-  return historyItems.value.filter(row => row.item.id !== curId)
 })
 
 const staleActiveExecIds = computed(() =>
@@ -5022,6 +5193,11 @@ const selectHistoryExecution = async (executionId: string) => {
     stopPolling()
     isDebugging.value = false
   }
+}
+
+async function onPickHistoryRun(id: string) {
+  showRunHistory.value = false
+  await selectHistoryExecution(id)
 }
 
 onMounted(() => {
@@ -5295,29 +5471,68 @@ onMounted(() => {
 .editor-container {
   display: flex;
   flex: 1;
+  min-height: 0;
+  min-width: 0;
   overflow: hidden;
 }
 
 .node-palette {
-  width: 160px;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  max-width: 360px;
   background: var(--cf-chrome, var(--cf-bg-elevated));
   backdrop-filter: var(--cf-blur);
   -webkit-backdrop-filter: var(--cf-blur);
   border-right: 1px solid var(--cf-line, #e2e8f0);
-  padding: 12px;
+  padding: 10px 10px 12px;
   flex-shrink: 0;
+  min-height: 0;
+}
+
+.pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.pane-resizer {
+  width: 5px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background: transparent;
+  position: relative;
+  z-index: 2;
+}
+.pane-resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 1px;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+.pane-resizer:hover::after,
+.pane-resizer:active::after {
+  background: color-mix(in oklab, var(--cf-accent) 45%, transparent);
+}
+
+.palette-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .palette-title {
   font-size: 12px;
   font-weight: 600;
   color: var(--cf-ink-soft, #64748b);
-  margin-bottom: 6px;
   text-transform: uppercase;
 }
 
 .palette-hint {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-size: 11px;
   line-height: 1.4;
   color: var(--cf-ink-soft, #64748b);
@@ -5345,7 +5560,9 @@ onMounted(() => {
 }
 
 .canvas-container {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
   position: relative;
 }
 
@@ -5465,6 +5682,28 @@ onMounted(() => {
   color: var(--cf-accent, #0f9f8a);
   text-decoration: none;
   margin-left: 4px;
+}
+
+.bind-advanced {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--cf-ink-soft);
+}
+.bind-advanced summary {
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  opacity: 0.85;
+}
+.bind-advanced summary::-webkit-details-marker {
+  display: none;
+}
+.bind-advanced summary::after {
+  content: ' ▾';
+  opacity: 0.55;
+}
+.bind-advanced[open] summary::after {
+  content: ' ▴';
 }
 .field__link:hover {
   text-decoration: underline;
@@ -5708,17 +5947,17 @@ onMounted(() => {
 }
 
 .debug-panel {
-  position: fixed;
-  right: 0;
-  top: var(--ui-header-height, 56px);
-  bottom: 0;
-  width: min(400px, 92vw);
+  position: relative;
+  flex-shrink: 0;
+  min-width: 280px;
+  max-width: 560px;
+  height: 100%;
+  min-height: 0;
   background: var(--cf-bg-elevated, #fff);
   border-left: 1px solid var(--cf-line, #e2e8f0);
   display: flex;
   flex-direction: column;
-  z-index: 100;
-  box-shadow: -4px 0 12px rgba(0, 0, 0, 0.1);
+  z-index: 20;
 }
 .debug-hint {
   margin: 0 0 12px;
@@ -5747,9 +5986,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  gap: 8px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--cf-line, #e2e8f0);
   background: var(--cf-bg, #f8fafc);
+  flex-shrink: 0;
 }
 
 .debug-header h4 {
@@ -5757,10 +5998,102 @@ onMounted(() => {
   font-size: 14px;
 }
 
+.debug-header__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.debug-history-trigger {
+  position: relative;
+  display: inline-flex;
+}
+.debug-history-trigger__badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1rem;
+  text-align: center;
+  color: #fff;
+  background: var(--cf-accent, #0f9f8a);
+  pointer-events: none;
+}
+
+.debug-history-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--cf-bg-elevated, #fff);
+  border-left: 1px solid var(--cf-line, #e2e8f0);
+}
+.debug-history-overlay__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cf-line, #e2e8f0);
+  flex-shrink: 0;
+}
+.debug-history-overlay > .debug-hint {
+  padding: 0 12px;
+  margin-bottom: 8px;
+}
+.debug-history-overlay__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 12px;
+}
+.debug-history-overlay .debug-log-cancel-all {
+  margin: 0 12px 8px;
+}
+
+.debug-input-fold {
+  margin-bottom: 12px;
+  border: 1px solid color-mix(in oklab, var(--cf-line) 85%, transparent);
+  border-radius: 8px;
+  padding: 0 10px 8px;
+  background: color-mix(in oklab, var(--cf-bg, #f8fafc) 70%, transparent);
+}
+.debug-input-fold__summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  padding: 8px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cf-ink-soft, #64748b);
+  text-transform: uppercase;
+}
+.debug-input-fold__summary::-webkit-details-marker {
+  display: none;
+}
+.debug-input-fold__summary::after {
+  content: ' ▾';
+  opacity: 0.55;
+}
+.debug-input-fold[open] > .debug-input-fold__summary::after {
+  content: ' ▴';
+}
+.debug-section--flush {
+  margin-bottom: 0;
+}
+
 .debug-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 16px;
+  padding: 12px 14px 16px;
 }
 
 .debug-section {
@@ -6012,25 +6345,6 @@ onMounted(() => {
   gap: 6px;
   margin-bottom: 4px;
 }
-.debug-history-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  margin: 0 0 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--cf-line, #e2e8f0);
-  border-radius: 8px;
-  background: var(--cf-bg, #f8fafc);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--cf-ink, #334155);
-  cursor: pointer;
-}
-.debug-history-toggle:hover {
-  border-color: color-mix(in oklab, var(--cf-accent, #3b82f6) 40%, transparent);
-}
-
 .debug-timeline {
   margin-top: 12px;
   padding-top: 10px;
@@ -6228,8 +6542,20 @@ onMounted(() => {
     margin-left: 0;
   }
 
-  .node-palette {
-    display: none;
+  .node-palette,
+  .pane-resizer {
+    display: none !important;
+  }
+
+  .debug-panel {
+    position: fixed;
+    right: 0;
+    top: var(--ui-header-height, 56px);
+    bottom: 0;
+    width: min(400px, 92vw) !important;
+    max-width: none;
+    z-index: 100;
+    box-shadow: -4px 0 12px rgba(0, 0, 0, 0.1);
   }
 }
 </style>
