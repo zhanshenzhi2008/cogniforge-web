@@ -42,7 +42,7 @@ const items = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   padding: 3px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--cf-ink) 6%, transparent);
