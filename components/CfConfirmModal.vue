@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * 列表删除等二次确认：固定窄弹窗，取消 + 危险确认。
- * 基于 CfModal，关掉缩放/最大化，避免确认框被拖成大窗。
+ * 列表删除 / 放弃离开等二次确认：统一矮弹窗，页脚按钮贴底。
+ * 基于 CfModal compact，关掉缩放/最大化。
  */
 withDefaults(
   defineProps<{
@@ -43,14 +43,17 @@ function onConfirm() {
   <CfModal
     v-model:open="open"
     :title="title || t('common.deleteConfirm')"
-    :ui="{ content: 'sm:max-w-md' }"
+    :ui="{ content: 'sm:max-w-sm' }"
+    compact
     :resizable="false"
     :maximizable="false"
   >
     <template #body>
-      <slot>
-        <p v-if="message" class="cf-confirm__msg">{{ message }}</p>
-      </slot>
+      <div class="cf-confirm__body">
+        <slot>
+          <p v-if="message" class="cf-confirm__msg">{{ message }}</p>
+        </slot>
+      </div>
     </template>
     <template #footer>
       <div class="cf-confirm__actions">
@@ -77,16 +80,26 @@ function onConfirm() {
 </template>
 
 <style scoped>
+.cf-confirm__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 2.5rem;
+}
+
 .cf-confirm__msg {
   margin: 0;
   font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--cf-ink);
+  line-height: 1.55;
+  color: var(--cf-ink-soft);
 }
 
 .cf-confirm__actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  flex-wrap: nowrap;
   gap: 0.5rem;
+  width: 100%;
 }
 </style>

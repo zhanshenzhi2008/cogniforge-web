@@ -19,6 +19,11 @@ const props = withDefaults(
     resizable?: boolean
     /** 允许最大化 */
     maximizable?: boolean
+    /**
+     * 矮内容确认框：取消 200px 下限，按正文收缩；
+     * 与 resizable/maximizable=false 搭配用于 CfConfirmModal。
+     */
+    compact?: boolean
     /** 兼容 UModal：`{ content: 'sm:max-w-md' }` 等 */
     ui?: { content?: string; [key: string]: unknown }
   }>(),
@@ -28,6 +33,7 @@ const props = withDefaults(
     draggable: true,
     resizable: true,
     maximizable: true,
+    compact: false,
   },
 )
 
@@ -43,8 +49,8 @@ const x = ref(0)
 const y = ref(0)
 const w = ref(512)
 const h = ref(360)
-const minW = 320
-const minH = 200
+const minW = computed(() => (props.compact ? 300 : 320))
+const minH = computed(() => (props.compact ? 0 : 200))
 
 type SavedRect = { x: number; y: number; w: number; h: number }
 let saved: SavedRect | null = null
@@ -112,7 +118,8 @@ async function fitContentHeight() {
   el.style.height = 'auto'
   el.style.maxHeight = `${maxH}px`
   const rect = el.getBoundingClientRect()
-  const nh = Math.min(Math.max(minH, Math.ceil(rect.height)), maxH)
+  const floor = minH.value
+  const nh = Math.min(Math.max(floor, Math.ceil(rect.height)), maxH)
   h.value = nh
   y.value = Math.round((vh - nh) / 2)
   x.value = Math.min(Math.max(8, x.value), Math.max(8, vw - w.value - 8))
@@ -297,8 +304,8 @@ function onResizeMove(e: MouseEvent) {
     ny = startTop + dy
   }
 
-  nw = Math.max(minW, Math.min(nw, vw - 16))
-  nh = Math.max(minH, Math.min(nh, vh - 16))
+  nw = Math.max(minW.value, Math.min(nw, vw - 16))
+  nh = Math.max(Math.max(120, minH.value), Math.min(nh, vh - 16))
 
   // 左边/上边拖时修正：宽高被 min 卡住时别乱移
   if (resizing.includes('w')) nx = startLeft + (startW - nw)
@@ -338,6 +345,7 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
         :class="{
           'cf-modal__panel--max': maximized,
           'cf-modal__panel--sized': sized || maximized,
+          'cf-modal__panel--compact': compact,
         }"
         :style="panelStyle"
       >
@@ -428,7 +436,7 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
   display: flex;
   flex-direction: column;
   min-width: 320px;
-  min-height: 200px;
+  min-height: 0;
   pointer-events: auto;
   border-radius: 0.85rem;
   border: 1px solid color-mix(in oklab, var(--cf-line) 90%, transparent);
@@ -441,8 +449,17 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
   color: var(--cf-ink);
 }
 
+.cf-modal__panel--sized {
+  min-height: 200px;
+}
+
+.cf-modal__panel--compact {
+  min-width: 300px;
+}
+
 .cf-modal__panel--max {
   border-radius: 0.65rem;
+  min-height: 0;
 }
 
 .cf-modal__bar {
@@ -518,18 +535,26 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
 }
 
 .cf-modal__body {
-  padding: 0.75rem 0.9rem;
-  flex: 0 1 auto;
+  padding: 0.85rem 1rem;
+  flex: 1 1 auto;
   min-height: 0;
   max-height: min(70vh, 720px);
   overflow: auto;
+}
+
+/* 无页脚时 body 自己收圆角；有页脚时页脚贴底并收圆角 */
+.cf-modal__panel:not(:has(.cf-modal__footer)) .cf-modal__body {
   border-radius: 0 0 0.85rem 0.85rem;
 }
 
 .cf-modal__panel--sized .cf-modal__body {
-  flex: 1 1 auto;
   max-height: none;
-  overflow: auto;
+}
+
+.cf-modal__panel--compact .cf-modal__body {
+  padding: 0.75rem 1rem 0.55rem;
+  max-height: none;
+  overflow: visible;
 }
 
 .cf-modal__panel--max .cf-modal__body {
@@ -538,11 +563,16 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
 
 .cf-modal__footer {
   flex-shrink: 0;
-  padding: 0.45rem 0.75rem;
+  margin-top: auto;
+  padding: 0.55rem 0.85rem 0.65rem;
   border-top: 1px solid color-mix(in oklab, var(--cf-line) 80%, transparent);
   background: color-mix(in oklab, var(--cf-nav-surface, var(--ui-bg)) 92%, transparent);
   border-radius: 0 0 0.85rem 0.85rem;
   overflow: hidden;
+}
+
+.cf-modal__panel--compact .cf-modal__footer {
+  padding: 0.5rem 0.85rem 0.65rem;
 }
 
 /* 页脚主/次按钮同高，避免 outline ring 把取消撑高 1px */

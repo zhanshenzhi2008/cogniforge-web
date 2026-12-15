@@ -368,8 +368,13 @@ export const useWorkflows = () => {
   ): Promise<{ executionId?: string; error?: string }> => {
     try {
       const body: Record<string, any> = { input, node_breakpoints: breakpoints }
-      if (startFromNode) body.start_from_node = startFromNode
-      if (seedExecutionId) body.seed_execution_id = seedExecutionId
+      // 防御：模板里 @click="debug" 可能把 MouseEvent 传进来
+      if (typeof startFromNode === 'string' && startFromNode.trim()) {
+        body.start_from_node = startFromNode.trim()
+      }
+      if (typeof seedExecutionId === 'string' && seedExecutionId.trim()) {
+        body.seed_execution_id = seedExecutionId.trim()
+      }
       const res = await api.post<{ execution_id: string; status: string }>(`/api/v1/workflows/${id}/debug`, body)
       if (res.error) return { error: res.error }
       return { executionId: res.data?.execution_id }
