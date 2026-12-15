@@ -92,74 +92,38 @@
           </UBadge>
         </template>
         <template #actions>
-          <UButton
-            size="sm"
-            variant="ghost"
-            :loading="statusUpdatingId === team.id"
-            :title="isTeamActive(team) ? t('teams.disable') : t('teams.enable')"
-            @click="toggleTeamStatus(team)"
-          >
-            {{ isTeamActive(team) ? t('common.disabled') : t('common.enabled') }}
-          </UButton>
-          <UButton size="sm" variant="ghost" :title="t('teams.edit')" @click="openEdit(team)">
-            {{ t('common.edit') }}
-          </UButton>
-          <UButton size="sm" variant="ghost" :title="t('teams.editLimits')" @click="openLimits(team)">
-            {{ t('teams.limits') }}
-          </UButton>
-          <UButton
-            size="sm"
-            variant="ghost"
-            :title="t('teams.clone')"
-            :loading="cloningId === team.id"
-            @click="cloneTeam(team)"
-          >
-            {{ t('common.copy') }}
-          </UButton>
-          <UButton
-            size="sm"
-            variant="soft"
+          <CfButton
+            tone="icon"
+            icon="i-lucide-message-square"
+            :tip="isTeamActive(team) ? t('teams.preview') : t('teams.inactiveBlocked')"
             :disabled="!isTeamActive(team)"
-            :title="isTeamActive(team) ? t('teams.preview') : t('teams.inactiveBlocked')"
             @click="openPreview(team)"
-          >
-            {{ t('teams.preview') }}
-          </UButton>
-          <UButton
-            size="sm"
-            :variant="needsCanvas(team.mode) ? 'outline' : 'ghost'"
+          />
+          <CfButton
+            tone="icon-accent"
+            icon="i-lucide-pencil"
+            :tip="t('teams.edit')"
+            @click="openEdit(team)"
+          />
+          <CfButton
+            tone="icon"
+            icon="i-lucide-workflow"
+            :tip="flowActionTitle(team) || flowActionLabel(team)"
             :loading="expandingId === team.id"
             :disabled="!team.workflow_id && !isTeamActive(team)"
-            :title="flowActionTitle(team)"
             @click="expandPipeline(team)"
-          >
-            {{ flowActionLabel(team) }}
-          </UButton>
-          <UButton
-            v-if="team.workflow_id"
-            size="sm"
-            variant="ghost"
-            icon="i-lucide-refresh-cw"
-            :loading="expandingId === team.id"
-            :disabled="!isTeamActive(team)"
-            :title="isTeamActive(team) ? t('teams.regenPipelineTip') : t('teams.inactiveBlocked')"
-            @click="askRegenPipeline(team, 'linear')"
-          >
-            {{ t('teams.regenPipeline') }}
-          </UButton>
-          <UButton
-            size="sm"
-            :variant="needsCanvas(team.mode) ? 'outline' : 'ghost'"
+          />
+          <CfButton
+            tone="icon"
+            icon="i-lucide-git-fork"
+            :tip="!isTeamActive(team) ? t('teams.inactiveBlocked') : t('teams.genParallelHint')"
             :loading="expandingParallelId === team.id"
             :disabled="!isTeamActive(team) || !(team.member_agent_ids || []).length"
-            :title="!isTeamActive(team) ? t('teams.inactiveBlocked') : t('teams.genParallelHint')"
             @click="expandParallel(team)"
-          >
-            {{ t('teams.genParallel') }}
-          </UButton>
-          <UButton size="sm" color="error" variant="ghost" @click="askDelete(team)">
-            {{ t('common.delete') }}
-          </UButton>
+          />
+          <UDropdownMenu :items="cardMoreItems(team)">
+            <CfButton tone="icon" icon="i-lucide-ellipsis" :tip="t('common.more')" />
+          </UDropdownMenu>
         </template>
       </CfResourceCard>
     </div>
@@ -558,10 +522,12 @@
 </template>
 
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Agent } from '@/composables/useAgents'
 import type { AgentTeam, TeamMode, TeamRunState } from '@/composables/useTeams'
 import type { ViewMode } from '@/components/CfViewModeToggle.vue'
 import { CF_ICONS } from '~/constants/icons'
+import { workflowEditorHref } from '@/utils/returnTo'
 
 definePageMeta({ layout: 'default' })
 
@@ -786,6 +752,44 @@ function flowActionTitle(team: AgentTeam) {
   if (!team.workflow_id && !isTeamActive(team)) return t('teams.inactiveBlocked')
   if (needsCanvas(team.mode)) return undefined
   return t('teams.canvasOptional')
+}
+
+function cardMoreItems(team: AgentTeam): DropdownMenuItem[][] {
+  const active = isTeamActive(team)
+  const primary: DropdownMenuItem[] = [
+    {
+      label: active ? t('teams.disable') : t('teams.enable'),
+      icon: active ? 'i-lucide-pause-circle' : 'i-lucide-play-circle',
+      onSelect: () => { void toggleTeamStatus(team) },
+    },
+    {
+      label: t('teams.limits'),
+      icon: 'i-lucide-sliders-horizontal',
+      onSelect: () => openLimits(team),
+    },
+    {
+      label: t('common.copy'),
+      icon: 'i-lucide-copy',
+      onSelect: () => { void cloneTeam(team) },
+    },
+  ]
+  if (team.workflow_id) {
+    primary.push({
+      label: t('teams.regenPipeline'),
+      icon: 'i-lucide-refresh-cw',
+      disabled: !active,
+      onSelect: () => askRegenPipeline(team, 'linear'),
+    })
+  }
+  const danger: DropdownMenuItem[] = [
+    {
+      label: t('common.delete'),
+      icon: 'i-lucide-trash-2',
+      color: 'error',
+      onSelect: () => askDelete(team),
+    },
+  ]
+  return [primary, danger]
 }
 
 function configInt(team: AgentTeam, key: string, fallback: number) {
@@ -1160,7 +1164,7 @@ async function sendPreview() {
 /** 已有绑定则只打开；没有则首次生成串行流水线 */
 async function expandPipeline(team: AgentTeam) {
   if (team.workflow_id) {
-    await router.push(`/workflows/${team.workflow_id}`)
+    await router.push(workflowEditorHref(team.workflow_id, '/agents/multi'))
     return
   }
   if (!ensureTeamActive(team)) return
@@ -1224,7 +1228,7 @@ async function runExpandPipeline(team: AgentTeam, layout: 'linear' | 'parallel')
       color: 'success',
     })
     await fetchAll()
-    await router.push(`/workflows/${wfId}`)
+    await router.push(workflowEditorHref(wfId, '/agents/multi'))
   }
   finally {
     loadingRef.value = ''
@@ -1292,8 +1296,8 @@ onMounted(() => {
 }
 .team-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
 }
 .team-name-cell {
   display: flex;

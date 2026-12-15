@@ -53,10 +53,16 @@ onMounted(() => {
 .view-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px;
+  gap: 2px;
+  padding: 2px;
   border-radius: 10px;
   border: 1px solid var(--cf-line);
   background: var(--cf-nav-surface, var(--cf-bg-elevated));
+}
+
+.view-toggle :deep(.cf-btn--icon-only) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>

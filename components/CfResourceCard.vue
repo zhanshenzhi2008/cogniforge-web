@@ -76,6 +76,7 @@ defineEmits<{
 
 .cf-resource-card__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
@@ -86,6 +87,7 @@ defineEmits<{
   align-items: flex-start;
   gap: 10px;
   min-width: 0;
+  flex: 1 1 160px;
 }
 
 .cf-resource-card__icon {
@@ -102,6 +104,7 @@ defineEmits<{
 
 .cf-resource-card__titles {
   min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -112,19 +115,28 @@ defineEmits<{
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 
 .cf-resource-card__name {
   font-weight: 600;
   color: var(--cf-ink);
   line-height: 1.3;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cf-resource-card__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  flex: 1 1 auto;
+  max-width: 100%;
 }
 
 .cf-resource-card__desc {
