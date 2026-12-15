@@ -24,6 +24,8 @@ export const CF_ICONS = {
   workflow: 'i-lucide-git-branch',
   /** 工作流结束节点 */
   workflowEnd: 'i-cf-end',
+  /** 从此调试 / 调试入口（虫子 + 播放，区别于纯运行） */
+  debug: 'i-cf-debug',
 
   /** 对话 / Playground */
   chat: 'i-lucide-messages-square',

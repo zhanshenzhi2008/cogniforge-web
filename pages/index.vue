@@ -32,7 +32,12 @@
         @click="go(card.to)"
       >
         <div class="stat-top">
-          <span class="stat-value font-display">{{ card.value }}</span>
+          <span v-if="card.valueSecondary != null" class="stat-value stat-value--pair font-display">
+            <span>{{ card.value }}</span>
+            <span class="stat-value__sep" aria-hidden="true">/</span>
+            <span class="stat-value__secondary">{{ card.valueSecondary }}</span>
+          </span>
+          <span v-else class="stat-value font-display">{{ card.value }}</span>
           <span class="stat-icon" aria-hidden="true">
             <UIcon :name="card.icon" class="size-5" />
           </span>
@@ -99,6 +104,7 @@ definePageMeta({
 const { user } = useAuth()
 const { t } = useLocale()
 const { list: listAgents } = useAgents()
+const { list: listTeams } = useTeams()
 const { list: listWorkflows } = useWorkflows()
 const { listKBs } = useKnowledgeBases()
 const { get } = useApi()
@@ -123,6 +129,7 @@ const firstName = computed(() => {
 
 const counts = reactive({
   agents: 0,
+  teams: 0,
   flows: 0,
   knowledge: 0,
   keys: 0,
@@ -137,10 +144,14 @@ function go(path: string) {
 const statCards = computed(() => [
   {
     key: 'agents',
-    label: t('dash.stat.agents'),
+    label: t('dash.stat.agentsLabel'),
     value: loading.value ? '—' : String(counts.agents),
-    caption: counts.agents > 0 ? t('dash.stat.total', { n: counts.agents }) : t('dash.stat.firstAgent'),
-    accent: counts.agents > 0,
+    valueSecondary: loading.value ? '—' : String(counts.teams),
+    caption:
+      counts.agents > 0 || counts.teams > 0
+        ? t('dash.stat.agentsCaption', { agents: counts.agents, teams: counts.teams })
+        : t('dash.stat.firstAgent'),
+    accent: counts.agents > 0 || counts.teams > 0,
     icon: CF_ICONS.agent,
     to: '/agents',
   },
@@ -148,6 +159,7 @@ const statCards = computed(() => [
     key: 'flows',
     label: t('dash.stat.flows'),
     value: loading.value ? '—' : String(counts.flows),
+    valueSecondary: null as string | null,
     caption: counts.flows > 0 ? t('dash.stat.total', { n: counts.flows }) : t('dash.stat.firstFlow'),
     accent: counts.flows > 0,
     icon: CF_ICONS.workflow,
@@ -157,6 +169,7 @@ const statCards = computed(() => [
     key: 'knowledge',
     label: t('dash.stat.knowledge'),
     value: loading.value ? '—' : String(counts.knowledge),
+    valueSecondary: null as string | null,
     caption: counts.knowledge > 0 ? t('dash.stat.kbOn') : t('dash.stat.kbOff'),
     accent: counts.knowledge > 0,
     icon: CF_ICONS.knowledge,
@@ -166,6 +179,7 @@ const statCards = computed(() => [
     key: 'keys',
     label: t('dash.stat.keys'),
     value: loading.value ? '—' : String(counts.keys),
+    valueSecondary: null as string | null,
     caption: counts.keys > 0 ? t('dash.stat.total', { n: counts.keys }) : t('dash.stat.firstKey'),
     accent: counts.keys > 0,
     icon: CF_ICONS.key,
@@ -203,8 +217,9 @@ const quickActions = computed(() => [
 async function loadCounts() {
   loading.value = true
   try {
-    const [agentsRes, flowsRes, kbRes, keysRes, quotaRes] = await Promise.all([
+    const [agentsRes, teamsRes, flowsRes, kbRes, keysRes, quotaRes] = await Promise.all([
       listAgents(),
+      listTeams(),
       listWorkflows(),
       listKBs(),
       get<{ keys?: unknown[]; data?: unknown[]; total?: number } | unknown[]>('/api/v1/keys'),
@@ -215,6 +230,9 @@ async function loadCounts() {
 
     if (!agentsRes.error && Array.isArray(agentsRes.data)) {
       counts.agents = agentsRes.data.length
+    }
+    if (!teamsRes.error && Array.isArray(teamsRes.data)) {
+      counts.teams = teamsRes.data.length
     }
     if (!flowsRes.error && Array.isArray(flowsRes.data)) {
       counts.flows = flowsRes.data.length
@@ -349,6 +367,22 @@ onMounted(() => {
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
+}
+.stat-value--pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.stat-value__sep {
+  font-size: 1.35rem;
+  font-weight: 500;
+  color: var(--cf-ink-soft);
+  opacity: 0.55;
+}
+.stat-value__secondary {
+  font-size: 1.55rem;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
 }
 
 .stat-icon {

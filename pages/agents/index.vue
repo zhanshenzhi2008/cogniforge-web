@@ -16,7 +16,6 @@
     <AgentsSectionTabs />
 
     <div v-if="!loading && agents.length > 0" class="list-toolbar">
-      <span class="list-count">{{ agentsCountLabel }}</span>
       <div class="list-toolbar__filters">
         <UInput
           v-model="searchQuery"
@@ -31,7 +30,10 @@
           value-key="value"
         />
       </div>
-      <span class="list-hint">{{ t('agents.cardHint') }}</span>
+      <div class="list-toolbar__meta">
+        <span class="list-hint">{{ t('agents.cardHint') }}</span>
+        <span class="list-count">{{ agentsCountLabel }}</span>
+      </div>
     </div>
 
     <div v-if="loading" class="cf-panel">
@@ -286,40 +288,51 @@ onMounted(() => {
 
 .list-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: flex-start;
   gap: 10px;
   margin-bottom: 12px;
+  min-width: 0;
+}
+
+.list-toolbar__filters {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.list-toolbar__meta {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .list-count {
-  flex-shrink: 0;
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   color: var(--cf-ink-soft);
   white-space: nowrap;
 }
 
-.list-toolbar__filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
 .search-input {
-  width: min(220px, 100%);
+  width: 200px;
+  max-width: 36vw;
+  flex-shrink: 1;
 }
 
 .status-filter {
-  width: 120px;
+  width: 112px;
+  flex-shrink: 0;
 }
 
 .list-hint {
-  margin-left: auto;
   font-size: 0.75rem;
   color: var(--cf-ink-soft);
+  white-space: nowrap;
 }
 
 .agent-grid {
