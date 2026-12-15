@@ -12,7 +12,7 @@ definePageMeta({
 
 <style scoped>
 .cf-page--flush {
-  padding-top: 8px;
-  padding-bottom: 12px;
+  padding-top: 4px;
+  padding-bottom: 8px;
 }
 </style>

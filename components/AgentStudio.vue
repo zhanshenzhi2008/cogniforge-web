@@ -194,11 +194,13 @@
 
         <section class="cfg-block">
           <label class="cfg-label">{{ t('common.model') }}</label>
-          <USelect
+          <USelectMenu
             v-model="form.model"
             class="w-full"
             :items="modelOptions"
+            value-key="value"
             :placeholder="t('agents.pickModel')"
+            :search-input="{ placeholder: t('common.search') }"
             @update:model-value="markDirty"
           />
           <p v-if="errors.model" class="field__error">{{ errors.model }}</p>
@@ -206,12 +208,13 @@
 
         <section class="cfg-block">
           <label class="cfg-label">{{ t('agents.boundPrompt') }}</label>
-          <USelect
-            v-model="form.prompt_id"
+          <USelectMenu
+            v-model="boundPromptSelect"
             class="w-full"
             :items="promptOptions"
+            value-key="value"
             :placeholder="t('agents.boundPromptPh')"
-            @update:model-value="markDirty"
+            :search-input="{ placeholder: t('common.search') }"
           />
           <p class="cfg-hint">{{ t('agents.boundPromptHint') }}</p>
         </section>
@@ -748,15 +751,19 @@ const stageTipUi = {
     '!h-auto max-w-sm whitespace-normal text-left z-50 !px-3 !py-2.5 rounded-md shadow-lg '
     + '!bg-[var(--cf-surface-solid,#fff)] !text-[var(--cf-ink)] ring ring-[var(--cf-line)]',
 }
-/** 未勾选时 Nuxt UI 默认 ring-accented 几乎看不见，加实线框 */
+/** 未勾选时 Nuxt UI 默认 ring-accented 几乎看不见；底色跟工作室面板内凹字段对齐 */
 const toolCheckboxUi = {
-  base: 'rounded-sm ring-1 ring-inset ring-[color-mix(in_oklab,var(--cf-ink)_45%,transparent)] bg-[var(--cf-bg-elevated,#fff)]',
+  base: 'rounded-sm ring-1 ring-inset ring-[color-mix(in_oklab,var(--cf-ink)_45%,transparent)] bg-[var(--studio-field,var(--cf-surface-solid))]',
 }
 const mcpServers = ref<McpServer[]>([])
 const knowledgeBases = ref<KnowledgeBase[]>([])
 const skills = ref<Skill[]>([])
 const modelOptions = ref<{ label: string; value: string }[]>([])
-const promptOptions = ref<{ label: string; value: string }[]>([{ label: '—', value: '' }])
+/** SelectMenu 不能用空字符串作 value；未绑定用哨兵，读写时再映射回 '' */
+const NONE_PROMPT = '__none__'
+const promptOptions = ref<{ label: string; value: string }[]>([
+  { label: '—', value: NONE_PROMPT },
+])
 const buildMessages = ref<ChatMessage[]>([])
 const previewMessages = ref<ChatMessage[]>([])
 /** 预览会话沙箱目录键（同页多次执行共享） */
@@ -778,6 +785,13 @@ const form = reactive({
   allow_attachments: false,
   tools: [] as string[],
   skill_id: '',
+})
+const boundPromptSelect = computed({
+  get: () => form.prompt_id || NONE_PROMPT,
+  set: (v: string | undefined | null) => {
+    form.prompt_id = !v || v === NONE_PROMPT ? '' : String(v)
+    markDirty()
+  },
 })
 const statusEnabled = ref(true)
 const errors = reactive({ name: '', model: '' })
@@ -1633,17 +1647,24 @@ onMounted(async () => {
   if (skillsRes.data) skills.value = skillsRes.data
   if (kbRes.data) knowledgeBases.value = kbRes.data
   const items = (promptsRes.data || []).map((p) => ({ label: p.name, value: p.id }))
-  promptOptions.value = [{ label: t('agents.boundPromptNone'), value: '' }, ...items]
+  promptOptions.value = [{ label: t('agents.boundPromptNone'), value: NONE_PROMPT }, ...items]
   if (props.initial) fillFromAgent(props.initial)
 })
 </script>
 
 <style scoped>
 .studio {
+  --studio-panel: var(--cf-surface-solid);
+  --studio-field: color-mix(in oklab, var(--cf-ink) 3.5%, var(--cf-surface-solid));
+  --studio-line: color-mix(in oklab, var(--cf-line) 90%, transparent);
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - var(--ui-header-height, 3.25rem) - 16px);
   gap: 0;
+  /* 一整块工作区：顶栏 + 左右同框，靠内部分割线，不要间隙卡片 */
+  border: 1px solid var(--studio-line);
+  border-radius: 14px;
+  background: var(--studio-panel);
 }
 
 .studio-top {
@@ -1654,13 +1675,14 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 0;
+  padding: 8px 12px;
   margin-bottom: 0;
-  border-bottom: 1px solid var(--cf-line);
-  background: var(--cf-chrome, var(--cf-bg-elevated));
-  backdrop-filter: var(--cf-blur);
-  -webkit-backdrop-filter: var(--cf-blur);
-  box-shadow: 0 1px 0 color-mix(in oklab, var(--cf-ink) 4%, transparent);
+  border-bottom: 1px solid var(--studio-line);
+  border-radius: 14px 14px 0 0;
+  background: var(--studio-panel);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
 }
 
 .studio-top__left,
@@ -1843,20 +1865,34 @@ onMounted(async () => {
   flex: 1;
   display: grid;
   grid-template-columns: minmax(300px, 380px) 1fr;
-  gap: 14px;
+  gap: 0;
   min-height: 0;
-  padding-top: 10px;
+  padding: 0;
+  align-items: stretch;
 }
 
 .studio-config {
   min-height: 0;
   overflow: auto;
-  padding: 4px 4px 24px 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  border-right: 1px solid var(--cf-line);
-  padding-right: 14px;
+  padding: 14px 16px 20px;
+  border: 0;
+  border-right: 1px solid var(--studio-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 左栏控件统一内凹底，避免 Nuxt UI bg-default 与面板各唱各的 */
+.studio-config :deep(textarea[data-slot='base']),
+.studio-config :deep(input[data-slot='base']),
+.studio-config :deep(button[role='combobox']) {
+  background-color: var(--studio-field) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cf-ink) 8%, transparent);
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-color: transparent;
 }
 
 .cfg-block {
@@ -1919,10 +1955,10 @@ onMounted(async () => {
   max-width: 100%;
   padding: 4px 8px;
   border-radius: 999px;
-  border: 1px solid var(--cf-line);
+  border: 1px solid var(--studio-line);
   font-size: 0.75rem;
   color: var(--cf-ink-soft);
-  background: color-mix(in oklab, var(--cf-accent) 6%, transparent);
+  background: color-mix(in oklab, var(--cf-accent) 8%, var(--studio-field));
 }
 
 .stage-pending__name {
@@ -1972,9 +2008,9 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid var(--cf-line);
+  border: 1px solid var(--studio-line);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--cf-ink) 2%, transparent);
+  background: var(--studio-field);
 }
 
 .cfg-row--stack {
@@ -2003,7 +2039,7 @@ onMounted(async () => {
 
 .tools :deep(button[role='checkbox'][data-state='unchecked']) {
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--cf-ink) 42%, transparent);
-  background: var(--cf-bg-elevated, #fff);
+  background: var(--studio-field);
 }
 
 .status-row {
@@ -2024,17 +2060,18 @@ onMounted(async () => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid color-mix(in oklab, var(--cf-line) 80%, transparent);
-  border-radius: 16px;
-  background: color-mix(in oklab, var(--cf-bg-elevated) 70%, var(--cf-bg));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   overflow: hidden;
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--cf-ink) 4%, transparent);
+  box-shadow: none;
 }
 
 .stage-tabs {
   display: flex;
-  padding: 12px 16px 8px;
+  padding: 10px 14px 8px;
   background: transparent;
+  border-bottom: 1px solid var(--studio-line);
 }
 
 .stage-tabs-track {
@@ -2043,8 +2080,8 @@ onMounted(async () => {
   gap: 1px;
   padding: 2px;
   border-radius: 8px;
-  background: color-mix(in oklab, var(--cf-ink) 6%, var(--cf-panel, #fff));
-  border: 1px solid var(--cf-line);
+  background: var(--studio-field);
+  border: 1px solid var(--studio-line);
 }
 
 .stage-tab-group {
@@ -2143,8 +2180,8 @@ onMounted(async () => {
   border-radius: 16px;
   display: grid;
   place-items: center;
-  background: color-mix(in oklab, var(--cf-accent) 14%, var(--cf-bg-elevated));
-  box-shadow: 0 8px 24px color-mix(in oklab, var(--cf-accent) 18%, transparent);
+  background: color-mix(in oklab, var(--cf-accent) 12%, var(--studio-field));
+  box-shadow: 0 6px 18px color-mix(in oklab, var(--cf-accent) 14%, transparent);
   margin-bottom: 6px;
 }
 
@@ -2192,15 +2229,19 @@ onMounted(async () => {
 
 .stage-chat :deep(.stage-prompt) {
   --tw-ring-shadow: 0 0 #0000;
-  background: var(--ui-bg, var(--cf-bg-elevated));
-  border-radius: 18px 18px 0 0;
-  box-shadow: 0 8px 28px color-mix(in oklab, var(--cf-ink) 8%, transparent);
+  background: var(--studio-field);
+  border: 1px solid var(--studio-line);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  box-shadow: none;
 }
 
 .stage-composer-foot {
   padding: 10px 16px;
-  border-radius: 0 0 18px 18px;
-  background: color-mix(in oklab, var(--cf-accent) 12%, var(--cf-bg-muted));
+  border: 1px solid var(--studio-line);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: color-mix(in oklab, var(--cf-accent) 8%, var(--studio-field));
   color: var(--cf-ink-soft);
   font-size: 0.78rem;
   line-height: 1.4;
@@ -2236,9 +2277,9 @@ onMounted(async () => {
   }
 
   .studio-config {
-    border-right: 0;
-    padding-right: 0;
     max-height: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--studio-line);
   }
 }
 </style>
