@@ -447,10 +447,11 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
 
 .cf-modal__bar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.85rem 1rem 0.75rem;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.55rem 0.4rem 0.85rem;
   border-bottom: 1px solid color-mix(in oklab, var(--cf-line) 80%, transparent);
   background: color-mix(in oklab, var(--cf-accent) 4%, transparent);
   user-select: none;
@@ -473,16 +474,16 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
 
 .cf-modal__title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.875rem;
   font-weight: 650;
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--cf-ink);
 }
 
 .cf-modal__desc {
-  margin: 0.25rem 0 0;
-  font-size: 0.78rem;
-  line-height: 1.4;
+  margin: 0.15rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
   color: var(--cf-ink-soft);
 }
 
@@ -501,13 +502,14 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
 .cf-modal__icon-btn {
   display: grid;
   place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
+  width: 1.65rem;
+  height: 1.65rem;
   border: 0;
-  border-radius: 0.45rem;
+  border-radius: 0.4rem;
   background: transparent;
   color: var(--cf-ink-soft);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .cf-modal__icon-btn:hover {
@@ -516,7 +518,7 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
 }
 
 .cf-modal__body {
-  padding: 1rem 1.1rem;
+  padding: 0.75rem 0.9rem;
   flex: 0 1 auto;
   min-height: 0;
   max-height: min(70vh, 720px);
@@ -536,11 +538,18 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
 
 .cf-modal__footer {
   flex-shrink: 0;
-  padding: 0.75rem 1rem;
+  padding: 0.45rem 0.75rem;
   border-top: 1px solid color-mix(in oklab, var(--cf-line) 80%, transparent);
   background: color-mix(in oklab, var(--cf-nav-surface, var(--ui-bg)) 92%, transparent);
   border-radius: 0 0 0.85rem 0.85rem;
   overflow: hidden;
+}
+
+/* 页脚主/次按钮同高，避免 outline ring 把取消撑高 1px */
+.cf-modal__footer :deep(.cf-btn--lg) {
+  height: 32px;
+  min-height: 32px;
+  box-sizing: border-box;
 }
 
 .cf-modal__handle {

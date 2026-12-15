@@ -114,7 +114,7 @@
               <td>
                 <div class="workflow-name">
                   <a
-                    :href="`/workflows/${encodeURIComponent(workflow.id)}`"
+                    :href="workflowEditorHref(workflow.id, '/workflows')"
                     class="name-link"
                     @click.prevent="openCanvas(workflow)"
                   >
@@ -223,6 +223,7 @@
 import type { Workflow } from '@/composables/useWorkflows'
 import type { ViewMode } from '@/components/CfViewModeToggle.vue'
 import { CF_ICONS } from '~/constants/icons'
+import { workflowEditorHref } from '@/utils/returnTo'
 
 definePageMeta({
   layout: 'default',
@@ -240,7 +241,7 @@ const searchQuery = ref('')
 const statusFilter = ref<'all' | 'draft' | 'published' | 'archived'>('all')
 
 const openSmokeTest = () => {
-  navigateTo(`/workflows/${CANVAS_SMOKE_ID}`)
+  navigateTo(workflowEditorHref(CANVAS_SMOKE_ID, '/workflows'))
 }
 
 const openFirstWorkflow = () => {
@@ -249,7 +250,7 @@ const openFirstWorkflow = () => {
     toast.add({ title: t('flows.listEmpty'), color: 'warning' })
     return
   }
-  navigateTo(`/workflows/${encodeURIComponent(id)}`)
+  navigateTo(workflowEditorHref(id, '/workflows'))
 }
 
 const loading = ref(false)
@@ -330,7 +331,7 @@ const handleCreate = () => {
 }
 
 const openCanvas = (workflow: Workflow) => {
-  navigateTo(`/workflows/${encodeURIComponent(workflow.id)}`)
+  navigateTo(workflowEditorHref(workflow.id, '/workflows'))
 }
 
 const handleExecute = async (workflow: Workflow) => {

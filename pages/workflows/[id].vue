@@ -3,7 +3,7 @@
     <div class="mobile-desktop-tip" role="status">
       <UIcon name="i-lucide-monitor" class="size-4" />
       <span>{{ t('editor.mobileTip') }}</span>
-      <CfButton tone="secondary" icon="i-lucide-arrow-left" @click="navigateTo('/workflows')">
+      <CfButton tone="secondary" icon="i-lucide-arrow-left" @click="handleBack">
         {{ t('editor.backList') }}
       </CfButton>
     </div>
@@ -542,7 +542,7 @@
               <label class="field__label">{{ t('editor.llmStream') }}</label>
               <p class="field__hint">{{ t('editor.llmStreamHint') }}</p>
             </div>
-            <USwitch v-model="nodeConfig.llmStream" size="sm" />
+            <USwitch v-model="nodeConfig.llmStream" size="sm" class="field__switch" />
           </div>
 
           <div v-if="selectedNode.type === 'llm'" class="field">
@@ -797,7 +797,7 @@
                 <label class="field__label">{{ t('editor.httpFailOnError') }}</label>
                 <p class="field__hint">{{ t('editor.httpFailOnErrorHint') }}</p>
               </div>
-              <USwitch v-model="nodeConfig.httpFailOnError" size="sm" />
+              <USwitch v-model="nodeConfig.httpFailOnError" size="sm" class="field__switch" />
             </div>
             <p class="field__hint">{{ t('editor.httpResultVarsHint') }}</p>
           </template>
@@ -1553,6 +1553,7 @@ import {
   findStartsWithIncoming,
   findUnreachableNodes,
 } from '@/utils/workflowReachability'
+import { safeReturnPath } from '@/utils/returnTo'
 
 import { useRoute } from 'vue-router'
 import { useWorkflows, type WorkflowDefinition, type WorkflowVersionSnap, type WorkflowSchedule } from '@/composables/useWorkflows'
@@ -4382,7 +4383,7 @@ const handleReject = async () => {
 
 const handleBack = () => {
   askLeaveIfDirty(() => {
-    navigateTo('/workflows')
+    navigateTo(safeReturnPath(route.query.from, '/workflows'))
   })
 }
 
@@ -5421,11 +5422,28 @@ onMounted(() => {
   font-weight: 500;
   color: var(--cf-ink-soft, #64748b);
 }
-.field--row {
-  display: flex;
-  align-items: center;
+/* 覆盖 .field 的 column：标签左、开关右，同一水平 */
+.field.field--row {
+  flex-direction: row;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+
+.field.field--row > div:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+}
+
+.field.field--row .field__switch,
+.field.field--row :deep([role="switch"]) {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .field__hint--warn {
