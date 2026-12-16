@@ -186,7 +186,7 @@
           <UTextarea
             v-model="form.description"
             class="w-full"
-            :rows="2"
+            :rows="1"
             :placeholder="t('common.optionalDesc')"
             @update:model-value="markDirty"
           />
@@ -226,7 +226,7 @@
               ref="promptTextareaRef"
               v-model="form.system_prompt"
               class="w-full cfg-prompt"
-              :rows="8"
+              :rows="6"
               :placeholder="form.prompt_id ? t('agents.studioPromptPh') : t('agents.studioPromptMentionPh')"
               :disabled="!!form.prompt_id"
               @update:model-value="onPromptInput"
@@ -250,7 +250,7 @@
           <UTextarea
             v-model="form.opening_message"
             class="w-full"
-            :rows="2"
+            :rows="1"
             :placeholder="t('agents.openingMessagePh')"
             @update:model-value="markDirty"
           />
@@ -350,7 +350,7 @@
           <p class="cfg-hint">{{ t('agents.boundKnowledgeHint') }}</p>
         </section>
 
-        <section class="cfg-row cfg-row--stack">
+        <section class="cfg-row">
           <div class="cfg-row__main">
             <UIcon name="i-lucide-library-big" class="size-4" />
             <span>{{ t('agents.ragMode') }}</span>
@@ -358,7 +358,7 @@
           <USelect
             v-model="form.rag_mode"
             :items="ragModeOptions"
-            class="w-full"
+            class="cfg-row__select"
             @update:model-value="markDirty"
           />
           <p class="cfg-hint">{{ t('agents.ragModeHint') }}</p>
@@ -1876,8 +1876,8 @@ onMounted(async () => {
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 16px 20px;
+  gap: 10px;
+  padding: 12px 14px 18px;
   border: 0;
   border-right: 1px solid var(--studio-line);
   border-radius: 0;
@@ -1895,16 +1895,27 @@ onMounted(async () => {
   --tw-ring-color: transparent;
 }
 
+/* 标签左、控件右：少占纵向高度；英文长标签可折行 */
 .cfg-block {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 6.5rem) minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 4px;
+  align-items: start;
+}
+
+.cfg-block > :not(.cfg-label) {
+  grid-column: 2;
+  min-width: 0;
 }
 
 .cfg-label {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--cf-ink);
+  line-height: 1.25;
+  padding-top: 0.4rem;
+  hyphens: auto;
 }
 
 .suggested-list {
@@ -1999,7 +2010,7 @@ onMounted(async () => {
 }
 
 .cfg-prompt :deep(textarea) {
-  min-height: 160px;
+  min-height: 120px;
 }
 
 .cfg-row {
@@ -2007,10 +2018,19 @@ onMounted(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 1px solid var(--studio-line);
   border-radius: 10px;
   background: var(--studio-field);
+}
+
+/* 带说明的横排行：说明折到下一行全宽，不把高度撑成三列 */
+.cfg-row:has(> .cfg-hint) {
+  flex-wrap: wrap;
+}
+
+.cfg-row > .cfg-hint {
+  flex: 1 1 100%;
 }
 
 .cfg-row--stack {

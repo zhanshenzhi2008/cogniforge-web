@@ -37,34 +37,46 @@ const menuItems = computed<DropdownMenuItem[]>(() =>
 </script>
 
 <style scoped>
+.lang-switch {
+  /* 避免父级 ghost 文字色盖过选中态 */
+  color: var(--cf-ink-soft);
+}
+
 .lang-switch__pair {
   display: inline-flex;
-  align-items: baseline;
-  gap: 0.12rem;
-  min-width: 1.75rem;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 2.1rem;
   justify-content: center;
   line-height: 1;
-  font-weight: 600;
   letter-spacing: 0.02em;
   user-select: none;
 }
 
 .lang-switch__glyph {
-  font-size: 0.78rem;
-  color: var(--cf-ink-soft);
-  opacity: 0.45;
-  transition: color 0.15s ease, opacity 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15em;
+  height: 1.25em;
+  padding: 0 0.18em;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: color-mix(in oklab, var(--cf-ink-soft) 70%, transparent);
+  background: transparent;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 
 .lang-switch__glyph.is-active {
-  color: var(--cf-accent);
-  opacity: 1;
+  color: var(--cf-on-accent);
+  background: var(--cf-accent);
+  font-weight: 750;
 }
 
 .lang-switch__sep {
-  font-size: 0.65rem;
-  color: var(--cf-ink-soft);
-  opacity: 0.35;
+  font-size: 0.62rem;
+  color: color-mix(in oklab, var(--cf-ink-soft) 45%, transparent);
   font-weight: 500;
 }
 </style>
