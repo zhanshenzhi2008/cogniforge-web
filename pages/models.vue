@@ -536,15 +536,15 @@
             <p class="field__hint">{{ t('models.presetHint') }}</p>
             <div class="provider-type-grid">
               <div
-                v-for="[key, meta] in Object.entries(PROVIDER_META)"
-                :key="key"
+                v-for="preset in presetList"
+                :key="preset.id"
                 class="provider-type-option"
-                :class="{ active: form.provider === key }"
-                @click="selectProvider(key)"
+                :class="{ active: form.provider === preset.id }"
+                @click="selectProvider(preset.id)"
               >
-                <span class="option-icon">{{ meta.icon }}</span>
-                <span class="option-label" :class="meta.local ? 'local-hint' : ''">{{ meta.label }}</span>
-                <span v-if="meta.local" class="local-badge">{{ t('models.local') }}</span>
+                <span class="option-icon">{{ preset.icon }}</span>
+                <span class="option-label" :class="preset.local ? 'local-hint' : ''">{{ preset.label }}</span>
+                <span v-if="preset.local" class="local-badge">{{ t('models.local') }}</span>
               </div>
             </div>
             <div v-if="form.provider" class="vendor-preview">
@@ -594,7 +594,7 @@
             <UInput
               v-model="form.base_url"
               class="w-full"
-              :placeholder="t('models.baseDefault', { url: form.provider ? PROVIDER_META[form.provider]?.defaultBaseURL : '' })"
+              :placeholder="t('models.baseDefault', { url: form.provider ? getProviderMeta(form.provider)?.defaultBaseURL : '' })"
               @update:model-value="onBaseUrlInput"
             />
           </div>
@@ -806,12 +806,14 @@
 <script setup lang="ts">
 import {
   useProviders,
-  PROVIDER_META,
   matchProviderByBaseURL,
   providerLabel,
+  getProviderMetaMap,
   isWebFetchProvider,
   isWebFetchOnlyProvider,
   type AIProvider,
+  type ProviderPreset,
+  type ProviderMeta,
   type CreateProviderInput,
   type UpdateProviderInput,
   type TestResult,
@@ -823,11 +825,12 @@ definePageMeta({ layout: 'default' })
 const toast = useToast()
 const { t, d } = useLocale()
 const { user } = useAuth()
-const { list, create, update, remove, setDefault, test } = useProviders()
+const { list, listPresets, create, update, remove, setDefault, test } = useProviders()
 
 const loading = ref(false)
 const submitting = ref(false)
 const providers = ref<AIProvider[]>([])
+const presetList = ref<ProviderPreset[]>([])
 const isAdmin = computed(() => user.value?.role === 'admin')
 
 function hasCap(p: AIProvider, cap: string) {
@@ -954,8 +957,8 @@ const errors = reactive({
   api_key: '',
 })
 
-function getProviderMeta(key: string) {
-  return PROVIDER_META[key]
+function getProviderMeta(key: string): ProviderMeta | undefined {
+  return getProviderMetaMap()[key]
 }
 
 type ConnKind = 'ok' | 'fail' | 'testing' | 'untested'
@@ -1004,7 +1007,7 @@ const urlVendorLabel = computed(() => providerLabel(urlVendor.value))
 const vendorMismatch = computed(() => !!urlVendor.value && !!form.provider && urlVendor.value !== form.provider)
 
 function fillSuggestionsIfEmpty(key: string) {
-  const meta = PROVIDER_META[key]
+  const meta = getProviderMeta(key)
   if (!form.default_model && meta?.suggestedModels?.length) {
     form.default_model = meta.suggestedModels[0].value
   }
@@ -1024,10 +1027,10 @@ const capabilitiesHintText = computed(() => {
   return t('models.capabilitiesHint')
 })
 
-/** 点厂商：卡片小字改成它，并预填地址和推荐模型。地址、模型名之后仍可改。 */
+/** 点厂商模版：预填地址和推荐模型（不等于已开通）。地址、模型名之后仍可改。 */
 function selectProvider(key: string) {
   form.provider = key
-  const meta = PROVIDER_META[key]
+  const meta = getProviderMeta(key)
   if (meta?.defaultBaseURL) {
     form.base_url = meta.defaultBaseURL
   }
@@ -1055,8 +1058,13 @@ function selectProvider(key: string) {
         form.rerank_model = meta.suggestedRerankModels[0].value
       }
     }
-  } else if (dialogMode.value === 'create' && form.capabilities.includes('web_fetch') && form.capabilities.length === 1) {
-    form.capabilities = ['chat']
+  } else if (dialogMode.value === 'create') {
+    const caps = presetList.value.find(p => p.id === key)?.default_capabilities
+    if (caps?.length) {
+      form.capabilities = [...caps]
+    } else if (form.capabilities.includes('web_fetch') && form.capabilities.length === 1) {
+      form.capabilities = ['chat']
+    }
   }
   const suggested = meta?.suggestedModels
   if (suggested?.length && (!form.default_model || dialogMode.value === 'create')) {
@@ -1091,9 +1099,9 @@ function adoptUrlVendor() {
   errors.provider = ''
 }
 
-const suggestedModelItems = computed(() => PROVIDER_META[form.provider]?.suggestedModels || [])
-const suggestedEmbeddingItems = computed(() => PROVIDER_META[form.provider]?.suggestedEmbeddingModels || [])
-const suggestedRerankItems = computed(() => PROVIDER_META[form.provider]?.suggestedRerankModels || [])
+const suggestedModelItems = computed(() => getProviderMeta(form.provider)?.suggestedModels || [])
+const suggestedEmbeddingItems = computed(() => getProviderMeta(form.provider)?.suggestedEmbeddingModels || [])
+const suggestedRerankItems = computed(() => getProviderMeta(form.provider)?.suggestedRerankModels || [])
 
 function validate() {
   errors.provider = form.provider ? '' : t('models.needType')
@@ -1334,12 +1342,25 @@ const resetForm = () => {
 const fetchAll = async () => {
   loading.value = true
   try {
-    const listRes = await list()
+    const [listRes, presetRes] = await Promise.all([list(), listPresets()])
     if (listRes.error) {
       toast.add({ title: listRes.error, color: 'error' })
       return
     }
     providers.value = listRes.data || []
+    if (presetRes.error) {
+      toast.add({ title: presetRes.error, color: 'warning' })
+      presetList.value = [{
+        id: 'custom',
+        label: '自定义兼容',
+        icon: '✏️',
+        color: '#475569',
+        default_base_url: '',
+        doc_url: '',
+      }]
+    } else {
+      presetList.value = presetRes.data || []
+    }
   } catch {
     toast.add({ title: t('models.listFail'), color: 'error' })
   } finally {
