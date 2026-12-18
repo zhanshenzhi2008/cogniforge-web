@@ -225,7 +225,7 @@
             </div>
             <div class="detail-row">
               <dt>{{ t('kb.embedding') }}</dt>
-              <dd>{{ viewingKB.embedding_model || '—' }}</dd>
+              <dd>{{ formatEmbeddingLabel(viewingKB) }}</dd>
             </div>
             <div class="detail-row">
               <dt>{{ t('kb.docCount') }}</dt>
@@ -281,15 +281,20 @@
           <div class="field">
             <label class="field__label">{{ t('kb.embedding') }}</label>
             <USelect
-              v-model="form.embedding_model"
+              v-model="form.embedding_provider_id"
               class="w-full"
               :portal="false"
-              :disabled="dialogMode === 'edit'"
+              :disabled="dialogMode === 'edit' || !embeddingProviderOptions.length"
               :ui="{ content: 'z-[10000]' }"
-              :items="embeddingModelOptions"
-              :placeholder="t('kb.pickEmbedding')"
+              :items="embeddingProviderOptions"
+              value-key="value"
+              :placeholder="embeddingProviderOptions.length ? t('kb.pickEmbedding') : t('kb.needEmbedProvider')"
             />
             <p class="field__hint">{{ t('kb.embeddingLockHint') }}</p>
+            <p v-if="dialogMode === 'create' && !embeddingProviderOptions.length" class="field__error" role="alert">
+              {{ t('kb.needEmbedProvider') }}
+              <NuxtLink to="/models" class="field__link">{{ t('kb.goModels') }}</NuxtLink>
+            </p>
           </div>
         </form>
       </template>
@@ -324,6 +329,7 @@
                 tone="primary"
                 :icon="dialogMode === 'edit' ? 'i-lucide-check' : 'i-lucide-plus'"
                 :loading="submitting"
+                :disabled="dialogMode === 'create' && !embeddingProviderOptions.length"
               >
                 {{ dialogMode === 'edit' ? t('common.save') : t('common.create') }}
               </CfButton>
@@ -350,6 +356,7 @@ import type {
 } from '@/composables/useKnowledgeBases'
 import type { ViewMode } from '@/components/CfViewModeToggle.vue'
 import { CF_ICONS } from '~/constants/icons'
+import { useProviders, hasCap, type AIProvider } from '@/composables/useProviders'
 
 definePageMeta({
   layout: 'default',
@@ -364,6 +371,8 @@ const {
   updateKB,
   deleteKB,
 } = useKnowledgeBases()
+const { list: listProviders } = useProviders()
+const providers = ref<AIProvider[]>([])
 
 function isOwnedKB(kb: KnowledgeBase) {
   const uid = currentUser.value?.id
@@ -410,7 +419,8 @@ const form = reactive({
   name: '',
   description: '',
   vector_db: 'pgvector',
-  embedding_model: 'text-embedding-ada-002',
+  embedding_provider_id: '',
+  embedding_model: '',
 })
 const errors = reactive({ name: '' })
 
@@ -422,21 +432,55 @@ const vectorDbOptions = [
   { label: 'Milvus', value: 'milvus' },
 ]
 
-const embeddingModelOptions = [
-  { label: 'text-embedding-ada-002 (OpenAI)', value: 'text-embedding-ada-002' },
-  { label: 'text-embedding-3-small', value: 'text-embedding-3-small' },
-  { label: 'text-embedding-3-large', value: 'text-embedding-3-large' },
-]
+const embeddingProviderOptions = computed(() =>
+  providers.value
+    .filter(
+      (p) =>
+        p.is_enabled &&
+        hasCap(p, 'embedding') &&
+        !!(p.embedding_model || (!hasCap(p, 'chat') ? p.default_model : '')).trim(),
+    )
+    .map((p) => ({
+      label: `${p.name} · ${p.embedding_model || p.default_model || '—'}`,
+      value: p.id,
+    })),
+)
+
+function defaultEmbedProviderId() {
+  const opts = embeddingProviderOptions.value
+  if (!opts.length) return ''
+  const preferred =
+    providers.value.find((p) => p.is_preferred_embedding && opts.some((o) => o.value === p.id)) ||
+    providers.value.find((p) => p.is_default_embedding && opts.some((o) => o.value === p.id))
+  return preferred?.id || opts[0].value
+}
+
+function formatEmbeddingLabel(kb: KnowledgeBase) {
+  const model = kb.embedding_model || '—'
+  if (!kb.embedding_provider_id) return model
+  const p = providers.value.find((x) => x.id === kb.embedding_provider_id)
+  return p ? `${p.name} · ${model}` : model
+}
 
 function validate() {
   errors.name = form.name.trim() ? '' : t('common.nameRequired')
   if (form.name.trim().length > 100) errors.name = t('common.nameTooLong')
+  if (dialogMode.value === 'create' && !form.embedding_provider_id) {
+    toast.add({ title: t('kb.needEmbedProvider'), color: 'warning' })
+    return false
+  }
   return !errors.name
+}
+
+const fetchProviders = async () => {
+  const res = await listProviders()
+  if (!res.error && res.data) providers.value = res.data
 }
 
 const fetchKnowledgeBases = async () => {
   loading.value = true
   try {
+    await fetchProviders()
     const kbRes = await listKBs()
     if (kbRes.error) {
       toast.add({ title: kbRes.error, color: 'error' })
@@ -471,7 +515,7 @@ const handleSubmit = async () => {
         name: form.name,
         description: form.description,
         vector_db: form.vector_db,
-        embedding_model: form.embedding_model,
+        embedding_provider_id: form.embedding_provider_id,
       }
       const res = await createKB(input)
       if (res.error) {
@@ -493,7 +537,8 @@ const resetForm = () => {
   form.name = ''
   form.description = ''
   form.vector_db = 'pgvector'
-  form.embedding_model = 'text-embedding-ada-002'
+  form.embedding_provider_id = defaultEmbedProviderId()
+  form.embedding_model = ''
   errors.name = ''
 }
 
@@ -505,15 +550,17 @@ const fillFormFromKB = (kb: KnowledgeBase) => {
   form.name = kb.name
   form.description = kb.description || ''
   form.vector_db = kb.vector_db || 'pgvector'
-  form.embedding_model = kb.embedding_model || 'text-embedding-ada-002'
+  form.embedding_provider_id = kb.embedding_provider_id || ''
+  form.embedding_model = kb.embedding_model || ''
   errors.name = ''
 }
 
-const handleCreate = () => {
+const handleCreate = async () => {
   dialogMode.value = 'create'
   cameFromView.value = false
   editingId.value = ''
   viewingKB.value = null
+  await fetchProviders()
   resetForm()
   dialogVisible.value = true
 }
@@ -1207,6 +1254,12 @@ onMounted(() => {
   font-size: 0.75rem;
   line-height: 1.45;
   color: var(--cf-muted, #64748b);
+}
+
+.field__link {
+  margin-left: 6px;
+  color: var(--cf-accent, #3b82f6);
+  text-decoration: underline;
 }
 
 .detail-sheet {

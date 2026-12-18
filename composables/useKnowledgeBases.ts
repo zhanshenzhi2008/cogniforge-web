@@ -22,6 +22,7 @@ export interface KnowledgeBase {
   name: string
   description: string
   vector_db: string
+  embedding_provider_id?: string
   embedding_model: string
   chunk_size?: number
   chunk_overlap?: number
@@ -60,6 +61,7 @@ export interface CreateKBInput {
   description?: string
   folder_id?: string
   vector_db?: string
+  embedding_provider_id?: string
   embedding_model?: string
   chunk_size?: number
   chunk_overlap?: number
@@ -91,6 +93,7 @@ export interface UpdateKBInput {
   description?: string
   folder_id?: string
   vector_db?: string
+  embedding_provider_id?: string
   embedding_model?: string
   chunk_size?: number
   chunk_overlap?: number
