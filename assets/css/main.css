@@ -670,6 +670,12 @@ html[data-theme="inknight"] .cf-btn--primary:not(:disabled):not([aria-disabled="
   line-height: 1.3;
 }
 
+/* 开关打开用成功绿。品牌青绿贴在浅底上，容易看成没开。 */
+[role="switch"][data-state="checked"],
+[role="switch"][aria-checked="true"] {
+  background-color: var(--cf-ok) !important;
+}
+
 @container (max-width: 420px) {
   .cf-form-inline .field:not(.field--row):not(.field--compact):not(.field--stack) {
     grid-template-columns: 1fr;
