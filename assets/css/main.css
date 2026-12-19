@@ -645,7 +645,7 @@ html[data-theme="inknight"] .cf-btn--primary:not(:disabled):not([aria-disabled="
   }
 }
 
-/* 表单横排：标签左、控件右。开关行 / 紧凑条不要加这个 class。 */
+/* 编辑弹窗：标签左、控件右。入库步骤、侧栏、开关行、紧凑条不要加这个 class。 */
 .cf-form-inline {
   container-type: inline-size;
 }
