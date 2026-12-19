@@ -242,7 +242,7 @@
           </dl>
         </div>
 
-        <form v-else id="kb-form" class="form-grid" @submit.prevent="handleSubmit">
+        <form v-else id="kb-form" class="form-grid cf-form-inline" @submit.prevent="handleSubmit">
           <div class="field">
             <label class="field__label">{{ t('common.name') }}</label>
             <UInput
@@ -1211,17 +1211,28 @@ onMounted(() => {
 }
 
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: start;
+}
+
+.field > :not(.field__label) {
+  grid-column: 2;
+  min-width: 0;
 }
 
 .field__label {
+  grid-column: 1;
+  grid-row: 1;
+  padding-top: 7px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 0.875rem;
   font-weight: 500;
+  line-height: 1.3;
   color: var(--cf-ink);
 }
 

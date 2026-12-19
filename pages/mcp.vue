@@ -258,7 +258,7 @@
       :ui="{ content: 'sm:max-w-lg' }"
     >
       <template #body>
-        <form id="mcp-form" class="form-grid" @submit.prevent="handleSubmit">
+        <form id="mcp-form" class="form-grid cf-form-inline" @submit.prevent="handleSubmit">
           <p class="form-hint">{{ t('mcp.feishuHint') }}</p>
 
           <div class="field">
@@ -686,21 +686,41 @@ onMounted(() => { fetchServers() })
 }
 
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: start;
+}
+
+.field > :not(.field__label) {
+  grid-column: 2;
+  min-width: 0;
 }
 
 .field--row {
+  display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
 }
 
+.field--row > :not(.field__label) {
+  grid-column: auto;
+}
+
 .field__label {
+  grid-column: 1;
+  grid-row: 1;
+  padding-top: 7px;
   font-size: 0.875rem;
   font-weight: 500;
+  line-height: 1.3;
   color: var(--cf-ink);
+}
+
+.field--row .field__label {
+  padding-top: 0;
 }
 
 .field__error {

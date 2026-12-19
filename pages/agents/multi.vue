@@ -267,17 +267,17 @@
     >
       <template #body>
         <div class="space-y-3">
-          <UFormField :label="t('common.name')">
+          <UFormField :label="t('common.name')" orientation="horizontal">
             <UInput v-model="form.name" class="w-full" />
           </UFormField>
-          <UFormField :label="t('teams.mode')">
+          <UFormField :label="t('teams.mode')" orientation="horizontal">
             <USelect v-model="form.mode" :items="modeItems" class="w-full" :portal="false" />
           </UFormField>
           <p class="text-xs opacity-65">{{ modeCanvasHint(form.mode) }}</p>
-          <UFormField :label="t('teams.supervisor')">
+          <UFormField :label="t('teams.supervisor')" orientation="horizontal">
             <USelect v-model="form.supervisor_agent_id" :items="agentItems" class="w-full" :portal="false" />
           </UFormField>
-          <UFormField :label="t('teams.workerAgents')">
+          <UFormField :label="t('teams.workerAgents')" orientation="horizontal">
             <USelect
               v-model="form.member_agent_ids"
               :items="agentItems"
@@ -286,7 +286,7 @@
               :portal="false"
             />
           </UFormField>
-          <UFormField :label="t('common.description')">
+          <UFormField :label="t('common.description')" orientation="horizontal">
             <UTextarea v-model="form.description" :rows="2" class="w-full" />
           </UFormField>
           <div class="limits-row">
@@ -308,7 +308,7 @@
             :label="t('teams.workerHandoff')"
           />
           <p class="text-xs opacity-65">{{ t('teams.workerHandoffHint') }}</p>
-          <UFormField v-if="form.worker_auto_handoff" :label="t('teams.workerFallbackIds')">
+          <UFormField v-if="form.worker_auto_handoff" :label="t('teams.workerFallbackIds')" orientation="horizontal">
             <USelect
               v-model="form.worker_fallback_agent_ids"
               :items="createFallbackItems"
@@ -341,17 +341,17 @@
     >
       <template #body>
         <div class="space-y-3">
-          <UFormField :label="t('common.name')">
+          <UFormField :label="t('common.name')" orientation="horizontal">
             <UInput v-model="editForm.name" class="w-full" />
           </UFormField>
-          <UFormField :label="t('teams.mode')">
+          <UFormField :label="t('teams.mode')" orientation="horizontal">
             <USelect v-model="editForm.mode" :items="modeItems" class="w-full" :portal="false" />
           </UFormField>
           <p class="text-xs opacity-65">{{ modeCanvasHint(editForm.mode) }}</p>
-          <UFormField :label="t('teams.supervisor')">
+          <UFormField :label="t('teams.supervisor')" orientation="horizontal">
             <USelect v-model="editForm.supervisor_agent_id" :items="agentItems" class="w-full" :portal="false" />
           </UFormField>
-          <UFormField :label="t('teams.workerAgents')">
+          <UFormField :label="t('teams.workerAgents')" orientation="horizontal">
             <USelect
               v-model="editForm.member_agent_ids"
               :items="agentItems"
@@ -360,7 +360,7 @@
               :portal="false"
             />
           </UFormField>
-          <UFormField :label="t('common.description')">
+          <UFormField :label="t('common.description')" orientation="horizontal">
             <UTextarea v-model="editForm.description" :rows="2" class="w-full" />
           </UFormField>
         </div>
@@ -404,7 +404,7 @@
             :label="t('teams.workerHandoff')"
           />
           <p class="text-xs opacity-65">{{ t('teams.workerHandoffHint') }}</p>
-          <UFormField v-if="limitsForm.worker_auto_handoff" :label="t('teams.workerFallbackIds')">
+          <UFormField v-if="limitsForm.worker_auto_handoff" :label="t('teams.workerFallbackIds')" orientation="horizontal">
             <USelect
               v-model="limitsForm.worker_fallback_agent_ids"
               :items="limitsFallbackItems"
@@ -447,7 +447,7 @@
               {{ t('teams.newChat') }}
             </CfButton>
           </div>
-          <UFormField :label="t('teams.previewGoal')">
+          <UFormField :label="t('teams.previewGoal')" orientation="horizontal">
             <UInput
               v-model="previewGoal"
               class="w-full"
