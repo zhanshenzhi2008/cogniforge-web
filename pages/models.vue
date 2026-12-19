@@ -32,15 +32,21 @@
                   {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
                 </UBadge>
               </div>
-              <USelect
-                class="default-picker-select"
-                :model-value="slot.selectedId || undefined"
-                :items="slot.items"
-                value-key="value"
-                :placeholder="slot.items.length ? t('models.defaultUnset') : slot.emptyHint"
-                :disabled="!slot.items.length"
-                @update:model-value="(id: string | undefined) => onPickDefault(slot.purpose, id)"
-              />
+              <div class="default-picker-select-wrap" :title="slot.hoverTitle || undefined">
+                <USelect
+                  class="default-picker-select"
+                  :model-value="slot.selectedId || undefined"
+                  :items="slot.items"
+                  value-key="value"
+                  :placeholder="slot.items.length ? t('models.defaultUnset') : slot.emptyHint"
+                  :disabled="!slot.items.length"
+                  @update:model-value="(id: string | undefined) => onPickDefault(slot.purpose, id)"
+                >
+                  <template #default="{ modelValue }">
+                    {{ defaultClosedLabel(slot, modelValue) }}
+                  </template>
+                </USelect>
+              </div>
             </div>
           </div>
         </div>
@@ -104,7 +110,7 @@
                 <UBadge v-if="p.is_default" size="sm" variant="subtle" color="warning">{{ t('models.default') }}</UBadge>
                 <UBadge v-if="p.is_preferred_chat" size="sm" variant="subtle" color="success">{{ t('models.myDefault') }}</UBadge>
               </div>
-              <span class="provider-type">{{ getProviderMeta(p.provider)?.label || p.provider }}</span>
+              <span v-if="showVendorSubtitle(p)" class="provider-type">{{ getProviderMeta(p.provider)?.label || p.provider }}</span>
             </div>
           </div>
         </div>
@@ -216,7 +222,7 @@
                       <UBadge v-if="p.is_default" size="sm" variant="subtle" color="warning">{{ t('models.default') }}</UBadge>
                       <UBadge v-if="p.is_preferred_chat" size="sm" variant="subtle" color="success">{{ t('models.myDefault') }}</UBadge>
                     </div>
-                    <span class="provider-type">{{ getProviderMeta(p.provider)?.label || p.provider }}</span>
+                    <span v-if="showVendorSubtitle(p)" class="provider-type">{{ getProviderMeta(p.provider)?.label || p.provider }}</span>
                   </div>
                 </div>
               </td>
@@ -285,7 +291,7 @@
     </section>
 
     <!-- 区域三：工具（非模型） -->
-    <section v-if="!loading && toolProviders.length" class="models-section tools-section" aria-labelledby="models-tools-title">
+    <section v-if="!loading" class="models-section tools-section" aria-labelledby="models-tools-title">
       <div class="models-section-head">
         <div>
           <h2 id="models-tools-title" class="models-section-title">
@@ -294,8 +300,14 @@
           </h2>
           <p class="models-section-desc">{{ t('models.toolsSectionHint') }}</p>
         </div>
+        <CfButton tone="secondary" icon="i-lucide-plus" @click="handleCreateTool">
+          {{ t('models.addTool') }}
+        </CfButton>
       </div>
-      <div v-if="viewMode === 'card'" class="provider-grid">
+      <div v-if="toolProviders.length === 0" class="cf-panel">
+        <CfEmptyState icon="i-lucide-wrench" :message="t('models.toolsEmpty')" />
+      </div>
+      <div v-else-if="viewMode === 'card'" class="provider-grid">
         <div
           v-for="p in toolProviders"
           :key="'tool-' + p.id"
@@ -318,7 +330,7 @@
                   <UBadge v-if="p.scope === 'public'" size="sm" variant="subtle" color="info">{{ t('models.scopePublic') }}</UBadge>
                   <UBadge v-else size="sm" variant="subtle">{{ t('models.scopePrivate') }}</UBadge>
                 </div>
-                <span class="provider-type">{{ getProviderMeta(p.provider)?.label || p.provider }}</span>
+                <span v-if="showVendorSubtitle(p)" class="provider-type">{{ getProviderMeta(p.provider)?.label || p.provider }}</span>
               </div>
             </div>
           </div>
@@ -481,6 +493,10 @@
 
           <dl class="detail-list">
             <div class="detail-row">
+              <dt>{{ t('models.providerName') }}</dt>
+              <dd>{{ viewingProvider.name }}</dd>
+            </div>
+            <div class="detail-row">
               <dt>{{ t('models.vendor') }}</dt>
               <dd>{{ providerLabel(viewingProvider.provider) }}</dd>
             </div>
@@ -555,7 +571,7 @@
             <label class="field__label">{{ t('models.vendor') }} <span class="field__req" aria-hidden="true">*</span></label>
             <div class="provider-type-grid">
               <div
-                v-for="preset in presetList"
+                v-for="preset in formPresetList"
                 :key="preset.id"
                 class="provider-type-option"
                 :class="{ active: form.provider === preset.id }"
@@ -569,8 +585,8 @@
             <p class="field__hint">{{ t('models.presetHint') }}</p>
             <div v-if="form.provider" class="vendor-preview">
               <span class="vendor-preview-kicker">{{ t('models.cardPreviewKicker') }}</span>
-              <span class="provider-name">{{ form.name.trim() || t('models.cardPreviewName') }}</span>
-              <span class="provider-type">{{ cardVendorLabel }}</span>
+              <span class="provider-name">{{ previewDisplayName }}</span>
+              <span v-if="previewDisplayName !== cardVendorLabel" class="provider-type">{{ cardVendorLabel }}</span>
             </div>
             <p v-else class="vendor-preview is-empty">{{ t('models.cardPreviewEmpty') }}</p>
             <p v-if="vendorMismatch" class="field__hint vendor-mismatch">
@@ -583,16 +599,16 @@
             <p v-if="errors.provider" class="field__error">{{ errors.provider }}</p>
           </div>
 
-          <div class="field">
-            <label class="field__label">{{ t('models.configName') }} <span class="field__req" aria-hidden="true">*</span></label>
+          <div v-if="form.provider === 'custom'" class="field">
+            <label class="field__label">{{ t('models.providerName') }} <span class="field__req" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.name"
               class="w-full"
-              :placeholder="t('models.configNamePh')"
+              :placeholder="t('models.providerNamePh')"
               :color="errors.name ? 'error' : undefined"
               @update:model-value="errors.name = ''"
             />
-            <p class="field__hint">{{ t('models.nameVsVendor') }}</p>
+            <p class="field__hint">{{ t('models.providerNameHint') }}</p>
             <p v-if="errors.name" class="field__error">{{ errors.name }}</p>
           </div>
 
@@ -906,7 +922,16 @@ const loading = ref(false)
 const submitting = ref(false)
 const providers = ref<AIProvider[]>([])
 const presetList = ref<ProviderPreset[]>([])
+const toolForm = ref(false)
 const isAdmin = computed(() => user.value?.role === 'admin')
+
+/** 添加模型时不展示 Firecrawl；工具表单只留抓取厂商。 */
+const formPresetList = computed(() => {
+  if (toolForm.value) {
+    return presetList.value.filter(p => p.id === 'firecrawl' || p.id === form.provider)
+  }
+  return presetList.value.filter(p => p.id !== 'firecrawl' || form.provider === 'firecrawl')
+})
 
 function hasCap(p: AIProvider, cap: string) {
   const caps = p.capabilities?.length ? p.capabilities : ['chat']
@@ -932,6 +957,12 @@ function formatCapLabels(caps?: string[]) {
 
 function canWrite(p: AIProvider) {
   return p.can_write === true
+}
+
+/** 卡片大字已经是厂商官方名时，不再重复第二行小字。 */
+function showVendorSubtitle(p: AIProvider) {
+  const vendor = (getProviderMeta(p.provider)?.label || p.provider || '').trim()
+  return !!vendor && vendor !== (p.name || '').trim()
 }
 
 /** 仅网页抓取、无对话/向量/Rerank → 工具区 */
@@ -974,22 +1005,45 @@ function defaultEmbedTip(p: AIProvider) {
   return isAdmin.value ? t('models.setDefaultEmbed') : t('models.setMyDefaultEmbed')
 }
 
+type DefaultPurpose = 'chat' | 'embedding' | 'rerank' | 'vision' | 'asr'
+
+type DefaultPickerItem = {
+  label: string
+  value: string
+  model: string
+  hover: string
+}
+
+/** 该能力实际会用到的模型名；没有单独字段时回退对话模型。 */
+function purposeModel(p: AIProvider, purpose: DefaultPurpose) {
+  if (purpose === 'embedding') return (p.embedding_model || p.default_model || '').trim() || '—'
+  if (purpose === 'rerank') return (p.rerank_model || p.default_model || '').trim() || '—'
+  if (purpose === 'vision') return (p.vision_model || p.default_model || '').trim() || '—'
+  if (purpose === 'asr') return (p.asr_model || p.default_model || '').trim() || '—'
+  return (p.default_model || '').trim() || '—'
+}
+
+function defaultPickerItem(p: AIProvider, purpose: DefaultPurpose): DefaultPickerItem {
+  const model = purposeModel(p, purpose)
+  const vendor = providerLabel(p.provider) || p.provider
+  return {
+    label: `${vendor} · ${model}`,
+    value: p.id,
+    model,
+    hover: `${vendor} ${model}`.trim(),
+  }
+}
+
 const chatDefaultItems = computed(() =>
   modelProviders.value
     .filter(p => hasCap(p, 'chat') && p.is_enabled)
-    .map(p => ({
-      label: `${p.name} · ${p.default_model || '—'}`,
-      value: p.id,
-    })),
+    .map(p => defaultPickerItem(p, 'chat')),
 )
 
 const embedDefaultItems = computed(() =>
   modelProviders.value
     .filter(p => hasCap(p, 'embedding') && p.is_enabled)
-    .map(p => ({
-      label: `${p.name} · ${p.embedding_model || p.default_model || '—'}`,
-      value: p.id,
-    })),
+    .map(p => defaultPickerItem(p, 'embedding')),
 )
 
 const selectedChatDefaultId = computed(() => {
@@ -1005,35 +1059,32 @@ const selectedEmbedDefaultId = computed(() => {
 const rerankDefaultItems = computed(() =>
   modelProviders.value
     .filter(p => hasCap(p, 'rerank') && p.is_enabled)
-    .map(p => ({
-      label: `${p.name} · ${p.rerank_model || p.default_model || '—'}`,
-      value: p.id,
-    })),
+    .map(p => defaultPickerItem(p, 'rerank')),
 )
 
 const visionDefaultItems = computed(() =>
   modelProviders.value
     .filter(p => hasCap(p, 'vision') && p.is_enabled)
-    .map(p => ({
-      label: `${p.name} · ${p.vision_model || p.default_model || '—'}`,
-      value: p.id,
-    })),
+    .map(p => defaultPickerItem(p, 'vision')),
 )
 
 const asrDefaultItems = computed(() =>
   modelProviders.value
     .filter(p => hasCap(p, 'asr') && p.is_enabled)
-    .map(p => ({
-      label: `${p.name} · ${p.asr_model || p.default_model || '—'}`,
-      value: p.id,
-    })),
+    .map(p => defaultPickerItem(p, 'asr')),
 )
 
 const selectedRerankDefaultId = computed(() => modelProviders.value.find(p => isRerankDefault(p))?.id || '')
 const selectedVisionDefaultId = computed(() => modelProviders.value.find(p => isVisionDefault(p))?.id || '')
 const selectedAsrDefaultId = computed(() => modelProviders.value.find(p => isAsrDefault(p))?.id || '')
 
-type DefaultPurpose = 'chat' | 'embedding' | 'rerank' | 'vision' | 'asr'
+function defaultSlotMeta(items: DefaultPickerItem[], selectedId: string) {
+  const hit = items.find(item => item.value === selectedId)
+  return {
+    hoverTitle: hit?.hover || '',
+    closedModel: hit?.model || '',
+  }
+}
 
 const defaultGroups = computed(() => [
   {
@@ -1046,6 +1097,7 @@ const defaultGroups = computed(() => [
         items: chatDefaultItems.value,
         selectedId: selectedChatDefaultId.value,
         emptyHint: t('models.needEnableChat'),
+        ...defaultSlotMeta(chatDefaultItems.value, selectedChatDefaultId.value),
       },
       {
         purpose: 'vision' as DefaultPurpose,
@@ -1053,6 +1105,7 @@ const defaultGroups = computed(() => [
         items: visionDefaultItems.value,
         selectedId: selectedVisionDefaultId.value,
         emptyHint: t('models.needEnableVision'),
+        ...defaultSlotMeta(visionDefaultItems.value, selectedVisionDefaultId.value),
       },
     ],
   },
@@ -1066,6 +1119,7 @@ const defaultGroups = computed(() => [
         items: embedDefaultItems.value,
         selectedId: selectedEmbedDefaultId.value,
         emptyHint: t('models.needEnableEmbed'),
+        ...defaultSlotMeta(embedDefaultItems.value, selectedEmbedDefaultId.value),
       },
       {
         purpose: 'rerank' as DefaultPurpose,
@@ -1073,6 +1127,7 @@ const defaultGroups = computed(() => [
         items: rerankDefaultItems.value,
         selectedId: selectedRerankDefaultId.value,
         emptyHint: t('models.needEnableRerank'),
+        ...defaultSlotMeta(rerankDefaultItems.value, selectedRerankDefaultId.value),
       },
     ],
   },
@@ -1086,10 +1141,21 @@ const defaultGroups = computed(() => [
         items: asrDefaultItems.value,
         selectedId: selectedAsrDefaultId.value,
         emptyHint: t('models.needEnableAsr'),
+        ...defaultSlotMeta(asrDefaultItems.value, selectedAsrDefaultId.value),
       },
     ],
   },
 ])
+
+function defaultClosedLabel(
+  slot: { items: DefaultPickerItem[]; closedModel?: string; emptyHint: string },
+  modelValue: unknown,
+) {
+  const id = typeof modelValue === 'string' ? modelValue : ''
+  if (!id) return slot.items.length ? t('models.defaultUnset') : slot.emptyHint
+  const hit = slot.items.find(item => item.value === id)
+  return hit?.model || slot.closedModel || '—'
+}
 
 async function onPickDefault(purpose: DefaultPurpose, id: string | undefined | null) {
   const current = defaultGroups.value.flatMap(g => g.slots).find(s => s.purpose === purpose)?.selectedId
@@ -1105,13 +1171,13 @@ const viewingProvider = ref<AIProvider | null>(null)
 const viewMode = ref<ViewMode>('card')
 
 const dialogTitle = computed(() => {
-  if (dialogMode.value === 'create') return t('models.createTitle')
+  if (dialogMode.value === 'create') return toolForm.value ? t('models.createToolTitle') : t('models.createTitle')
   if (dialogMode.value === 'view') return t('models.viewTitle')
   return t('models.editTitle')
 })
 
 const dialogDescription = computed(() => {
-  if (dialogMode.value === 'create') return t('models.createDesc')
+  if (dialogMode.value === 'create') return toolForm.value ? t('models.createToolDesc') : t('models.createDesc')
   if (dialogMode.value === 'view') return t('models.viewDesc')
   return t('models.editDesc')
 })
@@ -1193,6 +1259,10 @@ function formatExtraHeaders(headers: Record<string, any> | null) {
 }
 
 const cardVendorLabel = computed(() => providerLabel(form.provider))
+const previewDisplayName = computed(() => {
+  if (form.provider === 'custom') return form.name.trim() || t('models.cardPreviewName')
+  return cardVendorLabel.value || form.name.trim() || t('models.cardPreviewName')
+})
 const urlVendor = computed(() => matchProviderByBaseURL(form.base_url))
 const urlVendorLabel = computed(() => providerLabel(urlVendor.value))
 const vendorMismatch = computed(() => !!urlVendor.value && !!form.provider && urlVendor.value !== form.provider)
@@ -1224,6 +1294,11 @@ const capabilitiesHintText = computed(() => {
 /** 点厂商模版：预填地址和推荐模型（不等于已开通）。地址、模型名之后仍可改。 */
 function selectProvider(key: string) {
   form.provider = key
+  if (key !== 'custom') {
+    form.name = providerLabel(key) || key
+  } else if (dialogMode.value === 'create') {
+    form.name = ''
+  }
   const meta = getProviderMeta(key)
   if (meta?.defaultBaseURL) {
     form.base_url = meta.defaultBaseURL
@@ -1287,6 +1362,7 @@ function onBaseUrlInput(value?: string) {
   const matched = matchProviderByBaseURL(value ?? form.base_url)
   if (!matched || form.provider) return
   form.provider = matched
+  if (matched !== 'custom') form.name = providerLabel(matched) || matched
   fillSuggestionsIfEmpty(matched)
   errors.provider = ''
 }
@@ -1296,6 +1372,7 @@ function adoptUrlVendor() {
   const key = matchProviderByBaseURL(form.base_url)
   if (!key) return
   form.provider = key
+  if (key !== 'custom') form.name = providerLabel(key) || key
   fillSuggestionsIfEmpty(key)
   errors.provider = ''
 }
@@ -1307,7 +1384,10 @@ const suggestedASRItems = computed(() => getProviderMeta(form.provider)?.suggest
 
 function validate() {
   errors.provider = form.provider ? '' : t('models.needType')
-  errors.name = form.name.trim() ? '' : t('models.needName')
+  if (form.provider && form.provider !== 'custom') {
+    form.name = providerLabel(form.provider) || form.provider
+  }
+  errors.name = form.provider === 'custom' && !form.name.trim() ? t('models.needName') : ''
   if (dialogMode.value === 'create') {
     errors.api_key = form.api_key.trim() ? '' : t('models.needKey')
   } else {
@@ -1347,14 +1427,23 @@ const handleCreate = () => {
   dialogMode.value = 'create'
   editingId.value = ''
   viewingProvider.value = null
+  toolForm.value = false
   resetForm()
   dialogVisible.value = true
+}
+
+const handleCreateTool = () => {
+  handleCreate()
+  toolForm.value = true
+  selectProvider('firecrawl')
+  if (!form.name.trim()) form.name = providerLabel('firecrawl') || 'Firecrawl'
 }
 
 const handleView = (p: AIProvider) => {
   dialogMode.value = 'view'
   viewingProvider.value = p
   editingId.value = p.id
+  toolForm.value = isToolOnly(p)
   fillFormFromProvider(p)
   dialogVisible.value = true
 }
@@ -1367,6 +1456,7 @@ const handleEdit = (p: AIProvider) => {
   dialogMode.value = 'edit'
   viewingProvider.value = p
   editingId.value = p.id
+  toolForm.value = isToolOnly(p)
   fillFormFromProvider(p)
   dialogVisible.value = true
 }
@@ -1954,6 +2044,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 
+.default-picker-select-wrap,
 .default-picker-select {
   width: 100%;
   min-width: 0;
@@ -1989,6 +2080,7 @@ onMounted(() => {
   .default-groups {
     grid-template-columns: 1fr;
   }
+  .default-picker-select-wrap,
   .default-picker-select {
     min-width: 0;
   }
