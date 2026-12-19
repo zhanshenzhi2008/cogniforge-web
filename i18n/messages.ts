@@ -1113,8 +1113,8 @@ export const M = {
   'models.capGroupSpeech': { 'zh-CN': '语音', 'en-US': 'Speech' },
   'models.capGroupTools': { 'zh-CN': '工具（非模型）', 'en-US': 'Tools (not a model)' },
   'models.capabilitiesHint': {
-    'zh-CN': '按能力分组勾选。DeepSeek 通常只勾对话。能看图再勾视觉。知识库要向量；检索精排勾 Rerank。',
-    'en-US': 'Check by group. DeepSeek is usually chat only. Check Vision if it can see images. Knowledge bases need embedding; rerank needs Rerank.',
+    'zh-CN': '按能力分组勾选。DeepSeek 通常只勾对话。能看图再勾视觉。知识库要向量；检索精排勾 Rerank。音视频入库勾语音转写。按网页地址入库勾网页抓取（不是聊天模型）。',
+    'en-US': 'Check by group. DeepSeek is usually chat only. Check Vision if it can see images. Knowledge bases need embedding; rerank needs Rerank. Audio/video ingest needs speech-to-text. URL ingest needs web fetch, which is not a chat model.',
   },
   'models.capabilitiesWebFetchHint': {
     'zh-CN': 'Firecrawl 只需勾「网页抓取」。Jina 向量/Rerank 用 api.jina.ai；仅抓网页时改地址为 r.jina.ai 并勾网页抓取。',
@@ -1158,7 +1158,7 @@ export const M = {
   'models.vendor': { 'zh-CN': '厂商', 'en-US': 'Vendor' },
   'models.providerType': { 'zh-CN': '厂商', 'en-US': 'Vendor' },
   'models.presetHint': { 'zh-CN': '这些是填表快捷模版，仅预填地址和推荐模型，不等于系统已开通。填好 API Key 并保存后，才会出现在上方列表。列表里没有的厂商请选「自定义兼容」。', 'en-US': 'These are form templates only—they prefill URL and suggested models; they are not already enabled. After you save with an API key, the provider appears in the list above. Missing vendors: choose Custom compatible.' },
-  'models.cardPreviewKicker': { 'zh-CN': '保存后卡片长这样（大字是名称，小字是厂商）', 'en-US': 'After save the card looks like this (large line is the name, small line is the vendor)' },
+  'models.cardPreviewKicker': { 'zh-CN': '保存后', 'en-US': 'After save' },
   'models.cardPreviewName': { 'zh-CN': '（还没写名称）', 'en-US': '(no name yet)' },
   'models.cardPreviewEmpty': { 'zh-CN': '还没选厂商模版。点上面一格会预填参数；保存前不会出现在列表里。', 'en-US': 'No vendor template yet. Pick one above to prefill; it will not appear in the list until you save.' },
   'models.empty': { 'zh-CN': '还没有已配置的供应商。点「添加」从模版预填，填好密钥保存后才会出现在这里。', 'en-US': 'No configured providers yet. Click Add, pick a template, enter a key, and save—only then it appears here.' },

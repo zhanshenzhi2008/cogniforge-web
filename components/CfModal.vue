@@ -538,7 +538,7 @@ const useContentSlot = computed(() => Boolean(slots.content) && !slots.body)
   padding: 0.85rem 1rem;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: min(70vh, 720px);
+  max-height: min(82vh, 800px);
   overflow: auto;
 }
 

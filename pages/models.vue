@@ -436,7 +436,7 @@
       v-model:open="dialogVisible"
       :title="dialogTitle"
       :description="dialogDescription"
-      :ui="{ content: 'sm:max-w-xl' }"
+      :ui="{ content: 'sm:max-w-3xl' }"
     >
       <template #body>
         <!-- View: read-only detail sheet -->
@@ -552,7 +552,7 @@
         <!-- Create / Edit form -->
         <form v-else id="provider-form" class="form-grid cf-form-inline" @submit.prevent="handleSubmit">
           <div class="field">
-            <label class="field__label">{{ t('models.vendor') }}</label>
+            <label class="field__label">{{ t('models.vendor') }} <span class="field__req" aria-hidden="true">*</span></label>
             <div class="provider-type-grid">
               <div
                 v-for="preset in presetList"
@@ -584,7 +584,7 @@
           </div>
 
           <div class="field">
-            <label class="field__label">{{ t('models.configName') }}</label>
+            <label class="field__label">{{ t('models.configName') }} <span class="field__req" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.name"
               class="w-full"
@@ -597,7 +597,7 @@
           </div>
 
           <div class="field">
-            <label class="field__label">API Key</label>
+            <label class="field__label">API Key <span v-if="dialogMode === 'create'" class="field__req" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.api_key"
               class="w-full"
@@ -1823,22 +1823,28 @@ onMounted(() => {
 }
 
 .cap-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .cap-group {
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 6px 8px;
   border: 1px solid var(--cf-line);
   border-radius: 8px;
+  min-width: 0;
 }
 
 .cap-group-title {
-  margin-bottom: 6px;
+  margin-bottom: 0;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--cf-ink-soft);
+  white-space: nowrap;
 }
 
 .cap-row,
@@ -1914,24 +1920,23 @@ onMounted(() => {
 }
 
 .default-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 6px;
+  align-items: center;
   min-width: 0;
 }
 
 .default-group-title {
+  grid-column: 1 / -1;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--cf-ink-soft);
 }
 
 .default-picker {
-  display: grid;
-  grid-template-columns: 10.25rem minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+  display: contents;
 }
 
 .default-picker-head {
@@ -1984,8 +1989,8 @@ onMounted(() => {
   .default-groups {
     grid-template-columns: 1fr;
   }
-  .default-picker {
-    grid-template-columns: 10.25rem minmax(0, 1fr);
+  .default-picker-select {
+    min-width: 0;
   }
 }
 
@@ -2102,25 +2107,42 @@ onMounted(() => {
 .status-badge.untested .dot { background: var(--cf-ink-soft); opacity: 0.55; }
 
 .vendor-preview {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
   border: 1px dashed color-mix(in srgb, var(--cf-accent) 45%, var(--cf-line));
   background: color-mix(in srgb, var(--cf-accent) 6%, transparent);
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.vendor-preview .provider-name {
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+
+.vendor-preview .provider-type {
+  line-height: 1.2;
+  flex-shrink: 0;
 }
 
 .vendor-preview.is-empty {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--cf-ink-soft);
+  padding: 3px 8px;
 }
 
 .vendor-preview-kicker {
   font-size: 11px;
   color: var(--cf-ink-soft);
-  margin-bottom: 4px;
+  margin-bottom: 0;
+  flex-shrink: 0;
+  line-height: 1.2;
 }
 
 .vendor-mismatch {
@@ -2142,18 +2164,22 @@ onMounted(() => {
 
 .provider-type-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
 }
 
 .provider-type-option {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 4px;
-  padding: 10px 4px;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
   border: 1.5px solid var(--cf-line);
-  border-radius: 10px;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.15s;
   background: var(--cf-surface, #fff);
@@ -2173,14 +2199,17 @@ onMounted(() => {
 }
 
 .option-icon {
-  font-size: 20px;
+  font-size: 16px;
+  flex-shrink: 0;
 }
 
 .option-label {
   font-size: 11px;
-  text-align: center;
+  text-align: left;
   color: var(--cf-ink);
   line-height: 1.2;
+  min-width: 0;
+  white-space: normal;
 }
 
 .option-label.local-hint {
@@ -2238,20 +2267,22 @@ onMounted(() => {
 .form-grid {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   container-type: inline-size;
 }
 
-.field {
+.field,
+.form-grid.cf-form-inline .field:not(.field--row):not(.field--compact):not(.field--stack) {
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
-  column-gap: 12px;
-  row-gap: 6px;
+  grid-template-columns: 6.25rem minmax(0, 1fr);
+  column-gap: 6px;
+  row-gap: 3px;
   align-items: start;
 }
 
 .field > :not(.field__label) {
   grid-column: 2;
+  min-width: 0;
 }
 
 .field__label {
@@ -2262,6 +2293,12 @@ onMounted(() => {
   font-weight: 500;
   line-height: 1.3;
   color: var(--cf-ink);
+  text-align: right;
+}
+
+.field__req {
+  color: var(--cf-danger);
+  font-weight: 600;
 }
 
 @container (max-width: 420px) {
@@ -2274,6 +2311,7 @@ onMounted(() => {
     grid-column: 1;
     grid-row: auto;
     padding-top: 0;
+    text-align: left;
   }
 }
 
@@ -2353,8 +2391,27 @@ onMounted(() => {
     grid-template-columns: 1fr;
   }
 
+  .field,
+  .form-grid.cf-form-inline .field:not(.field--row):not(.field--compact):not(.field--stack) {
+    grid-template-columns: 1fr;
+  }
+
+  .field > :not(.field__label),
+  .field__label,
+  .form-grid.cf-form-inline .field:not(.field--row):not(.field--compact):not(.field--stack) > :not(.field__label),
+  .form-grid.cf-form-inline .field:not(.field--row):not(.field--compact):not(.field--stack) > .field__label {
+    grid-column: 1;
+    grid-row: auto;
+    padding-top: 0;
+    text-align: left;
+  }
+
   .provider-type-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cap-groups {
+    grid-template-columns: 1fr;
   }
 
   .url-cell {
