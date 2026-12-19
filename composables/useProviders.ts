@@ -12,6 +12,8 @@ export interface AIProvider {
   default_model: string
   embedding_model: string
   rerank_model: string
+  vision_model?: string
+  asr_model?: string
   capabilities: string[]
   extra_headers: Record<string, any> | null
   owner_user_id?: string
@@ -19,9 +21,15 @@ export interface AIProvider {
   can_write?: boolean
   is_preferred_chat?: boolean
   is_preferred_embedding?: boolean
+  is_preferred_rerank?: boolean
+  is_preferred_vision?: boolean
+  is_preferred_asr?: boolean
   is_enabled: boolean
   is_default: boolean
   is_default_embedding: boolean
+  is_default_rerank?: boolean
+  is_default_vision?: boolean
+  is_default_asr?: boolean
   priority: number
   status: 'active' | 'error' | 'testing'
   last_test_at: string | null
@@ -40,6 +48,8 @@ export interface CreateProviderInput {
   default_model?: string
   embedding_model?: string
   rerank_model?: string
+  vision_model?: string
+  asr_model?: string
   capabilities?: string[]
   extra_headers?: Record<string, any>
   is_enabled?: boolean
@@ -55,6 +65,8 @@ export interface UpdateProviderInput {
   default_model?: string
   embedding_model?: string
   rerank_model?: string
+  vision_model?: string
+  asr_model?: string
   capabilities?: string[]
   extra_headers?: Record<string, any>
   is_enabled?: boolean
@@ -68,8 +80,24 @@ export interface TestResult {
   latency_ms: number
 }
 
-// 供应商元信息（用于表单展示）。hostIncludes 用来从 Base URL 认出厂商，须与 Go VendorURLHints 一致。
-export const PROVIDER_META: Record<string, {
+/** 厂商填表模版（来自 GET /api/v1/provider-presets；不等于已配置的 ai_providers） */
+export interface ProviderPreset {
+  id: string
+  label: string
+  icon: string
+  color: string
+  default_base_url: string
+  doc_url: string
+  local?: boolean
+  host_includes?: string[]
+  suggested_models?: Array<{ label: string; value: string }>
+  suggested_embedding_models?: Array<{ label: string; value: string }>
+  suggested_rerank_models?: Array<{ label: string; value: string }>
+  suggested_asr_models?: Array<{ label: string; value: string }>
+  default_capabilities?: string[]
+}
+
+export type ProviderMeta = {
   label: string
   icon: string
   color: string
@@ -80,160 +108,11 @@ export const PROVIDER_META: Record<string, {
   suggestedModels?: Array<{ label: string; value: string }>
   suggestedEmbeddingModels?: Array<{ label: string; value: string }>
   suggestedRerankModels?: Array<{ label: string; value: string }>
-}> = {
-  openai: {
-    label: 'OpenAI',
-    icon: '🤖',
-    color: '#10a37f',
-    defaultBaseURL: 'https://api.openai.com/v1',
-    docURL: 'https://platform.openai.com/docs/api-reference',
-    hostIncludes: ['api.openai.com'],
-    suggestedEmbeddingModels: [
-      { label: 'text-embedding-3-small', value: 'text-embedding-3-small' },
-      { label: 'text-embedding-3-large', value: 'text-embedding-3-large' },
-    ],
-  },
-  anthropic: {
-    label: 'Anthropic Claude',
-    icon: '🧠',
-    color: '#d4a574',
-    defaultBaseURL: 'https://api.anthropic.com',
-    docURL: 'https://docs.anthropic.com/en/api/reference',
-    hostIncludes: ['api.anthropic.com'],
-  },
-  openrouter: {
-    label: 'OpenRouter',
-    icon: '🛤️',
-    color: '#7c3aed',
-    defaultBaseURL: 'https://openrouter.ai/api/v1',
-    docURL: 'https://openrouter.ai/docs',
-    hostIncludes: ['openrouter.ai'],
-    suggestedEmbeddingModels: [
-      { label: 'openai/text-embedding-3-small', value: 'openai/text-embedding-3-small' },
-    ],
-  },
-  siliconeglow: {
-    label: '硅基流动 SiliconGlow',
-    icon: '🌊',
-    color: '#0ea5e9',
-    defaultBaseURL: 'https://api.siliconflow.cn/v1',
-    docURL: 'https://docs.siliconflow.cn',
-    hostIncludes: ['api.siliconflow.cn'],
-    suggestedEmbeddingModels: [
-      { label: 'BAAI/bge-m3', value: 'BAAI/bge-m3' },
-    ],
-    suggestedRerankModels: [
-      { label: 'BAAI/bge-reranker-v2-m3', value: 'BAAI/bge-reranker-v2-m3' },
-      { label: 'netease-youdao/bce-reranker-base_v1', value: 'netease-youdao/bce-reranker-base_v1' },
-    ],
-  },
-  deepseek: {
-    label: 'DeepSeek',
-    icon: '🔮',
-    color: '#6366f1',
-    defaultBaseURL: 'https://api.deepseek.com/v1',
-    docURL: 'https://api-docs.deepseek.com',
-    hostIncludes: ['api.deepseek.com'],
-    suggestedModels: [
-      { label: 'deepseek-chat', value: 'deepseek-chat' },
-      { label: 'deepseek-reasoner', value: 'deepseek-reasoner' },
-      { label: 'deepseek-v4-flash', value: 'deepseek-v4-flash' },
-      { label: 'deepseek-v4-pro', value: 'deepseek-v4-pro' },
-    ],
-  },
-  zhipu: {
-    label: '智谱 BigModel',
-    icon: '🧩',
-    color: '#3859ff',
-    defaultBaseURL: 'https://open.bigmodel.cn/api/paas/v4',
-    docURL: 'https://docs.bigmodel.cn',
-    hostIncludes: ['open.bigmodel.cn'],
-    suggestedModels: [
-      { label: 'glm-4.7-flash（免费）', value: 'glm-4.7-flash' },
-      { label: 'glm-4.5-flash（免费）', value: 'glm-4.5-flash' },
-      { label: 'glm-4-flash-250414（免费）', value: 'glm-4-flash-250414' },
-      { label: 'glm-4.6v-flash（免费·识图）', value: 'glm-4.6v-flash' },
-      { label: 'glm-4.5-air（资源包常用）', value: 'glm-4.5-air' },
-      { label: 'glm-4.6', value: 'glm-4.6' },
-      { label: 'glm-4.7', value: 'glm-4.7' },
-      { label: 'glm-5.3-flash', value: 'glm-5.3-flash' },
-    ],
-    suggestedEmbeddingModels: [
-      { label: 'embedding-3', value: 'embedding-3' },
-      { label: 'embedding-2', value: 'embedding-2' },
-    ],
-  },
-  aicore: {
-    label: 'AI Core',
-    icon: '⚡',
-    color: '#f59e0b',
-    defaultBaseURL: 'https://api.xty.app/v1',
-    docURL: '',
-    hostIncludes: ['api.xty.app'],
-    suggestedEmbeddingModels: [
-      { label: 'text-embedding-3-small', value: 'text-embedding-3-small' },
-    ],
-  },
-  azure: {
-    label: 'Azure OpenAI',
-    icon: '☁️',
-    color: '#0078d4',
-    defaultBaseURL: '',
-    docURL: 'https://learn.microsoft.com/en-us/azure/ai-services/openai/reference',
-    hostIncludes: ['openai.azure.com'],
-  },
-  gemini: {
-    label: 'Google Gemini',
-    icon: '💎',
-    color: '#4285f4',
-    defaultBaseURL: 'https://generativelanguage.googleapis.com/v1beta',
-    docURL: 'https://ai.google.dev/api/rest',
-    hostIncludes: ['generativelanguage.googleapis.com'],
-  },
-  groq: {
-    label: 'Groq',
-    icon: '⚡',
-    color: '#f97316',
-    defaultBaseURL: 'https://api.groq.com/openai/v1',
-    docURL: 'https://console.groq.com/docs',
-    hostIncludes: ['api.groq.com'],
-  },
-  ollama: {
-    label: 'Ollama 本地',
-    icon: '🖥️',
-    color: '#64748b',
-    defaultBaseURL: 'http://localhost:11434/v1',
-    docURL: 'https://github.com/ollama/ollama',
-    local: true,
-    hostIncludes: ['localhost:11434', '127.0.0.1:11434'],
-  },
-  jina: {
-    label: 'Jina',
-    icon: '📖',
-    color: '#0d9488',
-    // 向量 / Rerank 走 api.jina.ai；网页抓取才用 r.jina.ai
-    defaultBaseURL: 'https://api.jina.ai/v1',
-    docURL: 'https://jina.ai',
-    hostIncludes: ['r.jina.ai', 'api.jina.ai'],
-    suggestedEmbeddingModels: [
-      { label: 'jina-embeddings-v3', value: 'jina-embeddings-v3' },
-      { label: 'jina-embeddings-v2-base-zh', value: 'jina-embeddings-v2-base-zh' },
-      { label: 'jina-clip-v2', value: 'jina-clip-v2' },
-    ],
-    suggestedRerankModels: [
-      { label: 'jina-reranker-v2-base-multilingual', value: 'jina-reranker-v2-base-multilingual' },
-      { label: 'jina-reranker-v3', value: 'jina-reranker-v3' },
-      { label: 'jina-reranker-v2-base-en', value: 'jina-reranker-v2-base-en' },
-    ],
-  },
-  firecrawl: {
-    label: 'Firecrawl',
-    icon: '🔥',
-    color: '#ea580c',
-    defaultBaseURL: 'https://api.firecrawl.dev',
-    docURL: 'https://docs.firecrawl.dev',
-    hostIncludes: ['api.firecrawl.dev'],
-  },
+  suggestedASRModels?: Array<{ label: string; value: string }>
+}
+
+/** API 失败时仅保留 custom，避免把模版当成系统已开通 */
+export const FALLBACK_PROVIDER_META: Record<string, ProviderMeta> = {
   custom: {
     label: '自定义兼容',
     icon: '✏️',
@@ -241,6 +120,56 @@ export const PROVIDER_META: Record<string, {
     defaultBaseURL: '',
     docURL: '',
   },
+}
+
+let providerMetaMap: Record<string, ProviderMeta> = { ...FALLBACK_PROVIDER_META }
+
+/** 兼容旧引用：读当前已应用的模版 map（API 或 fallback） */
+export const PROVIDER_META: Record<string, ProviderMeta> = new Proxy({} as Record<string, ProviderMeta>, {
+  get(_t, prop: string | symbol) {
+    if (typeof prop === 'symbol') return undefined
+    return providerMetaMap[prop]
+  },
+  ownKeys() {
+    return Object.keys(providerMetaMap)
+  },
+  getOwnPropertyDescriptor(_t, prop: string | symbol) {
+    if (typeof prop !== 'string' || !(prop in providerMetaMap)) return undefined
+    return { enumerable: true, configurable: true, value: providerMetaMap[prop] }
+  },
+  has(_t, prop: string | symbol) {
+    return typeof prop === 'string' && prop in providerMetaMap
+  },
+})
+
+export function getProviderMetaMap(): Record<string, ProviderMeta> {
+  return providerMetaMap
+}
+
+export function presetToMeta(p: ProviderPreset): ProviderMeta {
+  return {
+    label: p.label,
+    icon: p.icon,
+    color: p.color,
+    defaultBaseURL: p.default_base_url || '',
+    docURL: p.doc_url || '',
+    local: p.local,
+    hostIncludes: p.host_includes || [],
+    suggestedModels: p.suggested_models || [],
+    suggestedEmbeddingModels: p.suggested_embedding_models || [],
+    suggestedRerankModels: p.suggested_rerank_models || [],
+    suggestedASRModels: p.suggested_asr_models || [],
+  }
+}
+
+/** 用后端模版覆盖本地 map（列表卡片 / 弹窗预填共用） */
+export function applyProviderPresets(presets: ProviderPreset[]) {
+  const next: Record<string, ProviderMeta> = { ...FALLBACK_PROVIDER_META }
+  for (const p of presets) {
+    if (!p?.id) continue
+    next[p.id] = presetToMeta(p)
+  }
+  providerMetaMap = next
 }
 
 /** 网页抓取类厂商（Firecrawl 仅抓取；Jina 可抓取或 Rerank） */
@@ -265,31 +194,52 @@ export function rerankModelLabel(p: AIProvider) {
   return model ? `${p.name} · ${model}` : p.name
 }
 
-export const PROVIDER_OPTIONS = Object.entries(PROVIDER_META).map(([value, meta]) => ({
-  value,
-  label: `${meta.icon} ${meta.label}`,
-}))
+export function providerOptionsFromMap(map: Record<string, ProviderMeta> = providerMetaMap) {
+  return Object.entries(map).map(([value, meta]) => ({
+    value,
+    label: `${meta.icon} ${meta.label}`,
+  }))
+}
+
+/** @deprecated 使用 providerOptionsFromMap；在 API 应用后才有完整列表 */
+export const PROVIDER_OPTIONS = providerOptionsFromMap()
 
 /** 卡片第二行小字：已知厂商用中文名，否则原样显示。 */
 export function providerLabel(key: string): string {
   const k = (key || '').trim()
   if (!k) return ''
-  return PROVIDER_META[k]?.label || k
+  return providerMetaMap[k]?.label || k
 }
 
-/** 从 Base URL 认出厂商键。认不出返回空字符串。 */
+/** 从 Base URL 认出厂商键。认不出返回空字符串。更长 host 优先。 */
 export function matchProviderByBaseURL(url: string): string {
   const hay = (url || '').trim().toLowerCase()
   if (!hay) return ''
-  for (const [key, meta] of Object.entries(PROVIDER_META)) {
-    const hosts = meta.hostIncludes || []
-    if (hosts.some(h => hay.includes(h))) return key
+  const hits: Array<{ key: string; host: string }> = []
+  for (const [key, meta] of Object.entries(providerMetaMap)) {
+    for (const h of meta.hostIncludes || []) {
+      if (h && hay.includes(h.toLowerCase())) hits.push({ key, host: h })
+    }
   }
-  return ''
+  if (!hits.length) return ''
+  hits.sort((a, b) => b.host.length - a.host.length)
+  return hits[0].key
 }
 
 export const useProviders = () => {
   const api = useApi()
+
+  const listPresets = async (): Promise<{ data?: ProviderPreset[]; error?: string }> => {
+    try {
+      const res = await api.get<ProviderPreset[]>('/api/v1/provider-presets')
+      if (res.error) return { error: res.error }
+      const data = res.data || []
+      applyProviderPresets(data)
+      return { data }
+    } catch (err: any) {
+      return { error: err.message || '获取厂商模版失败' }
+    }
+  }
 
   const list = async (): Promise<{ data?: AIProvider[]; error?: string }> => {
     try {
@@ -353,7 +303,7 @@ export const useProviders = () => {
 
   const setDefault = async (
     id: string,
-    purpose: 'chat' | 'embedding' = 'chat',
+    purpose: 'chat' | 'embedding' | 'rerank' | 'vision' | 'asr' = 'chat',
     opts?: { personal?: boolean },
   ): Promise<{ error?: string }> => {
     try {
@@ -379,6 +329,7 @@ export const useProviders = () => {
 
   return {
     list,
+    listPresets,
     get,
     getActive,
     create,

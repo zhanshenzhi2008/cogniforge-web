@@ -22,6 +22,7 @@ export interface KnowledgeBase {
   name: string
   description: string
   vector_db: string
+  embedding_provider_id?: string
   embedding_model: string
   chunk_size?: number
   chunk_overlap?: number
@@ -60,6 +61,7 @@ export interface CreateKBInput {
   description?: string
   folder_id?: string
   vector_db?: string
+  embedding_provider_id?: string
   embedding_model?: string
   chunk_size?: number
   chunk_overlap?: number
@@ -91,6 +93,7 @@ export interface UpdateKBInput {
   description?: string
   folder_id?: string
   vector_db?: string
+  embedding_provider_id?: string
   embedding_model?: string
   chunk_size?: number
   chunk_overlap?: number
@@ -146,6 +149,8 @@ export interface ChunkPreviewItem {
   index: number
   content: string
   char_count: number
+  heading_path?: string
+  heading_level?: number
 }
 
 export interface ChunkPreviewMetrics {
@@ -164,6 +169,33 @@ export interface ChunkPreviewResponse {
   chunks: ChunkPreviewItem[]
   metrics?: ChunkPreviewMetrics
   phase?: string
+}
+
+export interface SplitRecommendation {
+  split_mode: string
+  chunk_size: number
+  chunk_overlap: number
+  reason: string
+  score: number
+}
+
+export interface RecommendSplitsResponse {
+  char_count: number
+  recommendations: SplitRecommendation[]
+  default_mode: string
+}
+
+export interface ComparePreviewModeResult {
+  split_mode: string
+  total_chunks: number
+  preview_count: number
+  metrics?: ChunkPreviewMetrics
+  chunks: ChunkPreviewItem[]
+}
+
+export interface ComparePreviewResponse {
+  char_count: number
+  comparisons: ComparePreviewModeResult[]
 }
 
 export interface Document {
@@ -431,6 +463,48 @@ export const useKnowledgeBases = () => {
     }
   }
 
+  const recommendSplits = async (
+    kbId: string,
+    file: File,
+    opts?: ParseOptions
+  ): Promise<{ data?: RecommendSplitsResponse; error?: string }> => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      appendParseOptions(formData, opts)
+      const res = await api.upload<RecommendSplitsResponse>(
+        `/api/v1/knowledge/${kbId}/documents/preview/recommend`,
+        formData
+      )
+      if (res.error) return { error: res.error }
+      return { data: res.data }
+    } catch (err: any) {
+      return { error: err.message || '推荐切分失败' }
+    }
+  }
+
+  const previewCompare = async (
+    kbId: string,
+    file: File,
+    modes: string[],
+    opts?: ParseOptions
+  ): Promise<{ data?: ComparePreviewResponse; error?: string }> => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      appendParseOptions(formData, opts)
+      if (modes?.length) formData.append('modes', modes.join(','))
+      const res = await api.upload<ComparePreviewResponse>(
+        `/api/v1/knowledge/${kbId}/documents/preview/compare`,
+        formData
+      )
+      if (res.error) return { error: res.error }
+      return { data: res.data }
+    } catch (err: any) {
+      return { error: err.message || '对比预览失败' }
+    }
+  }
+
   /** 流式预览：每来一块调 onChunk；结束返回汇总。 */
   const previewChunksStream = async (
     kbId: string,
@@ -595,6 +669,8 @@ export const useKnowledgeBases = () => {
     uploadDoc,
     previewChunks,
     previewChunksStream,
+    recommendSplits,
+    previewCompare,
     createTextDoc,
     createURLDoc,
     deleteDoc,

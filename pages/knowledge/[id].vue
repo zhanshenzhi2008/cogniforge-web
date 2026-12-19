@@ -1157,6 +1157,51 @@
               </li>
             </ul>
             <p v-if="chunkPreviewError" class="field__error" role="alert">{{ chunkPreviewError }}</p>
+            <div v-if="splitRecommendLoading" class="cf-muted">{{ t('kb.splitRecommendLoading') }}</div>
+            <div v-else-if="splitRecommendations.length" class="split-recommend">
+              <div class="field__label">
+                <span>{{ t('kb.splitRecommend') }}</span>
+                <CfFieldHelp :text="t('kb.splitRecommendTip')" />
+              </div>
+              <ul class="split-recommend__list">
+                <li
+                  v-for="(rec, idx) in splitRecommendations"
+                  :key="rec.split_mode + idx"
+                  class="split-recommend__item"
+                  :class="{ 'split-recommend__item--active': parseForm.split_mode === rec.split_mode }"
+                >
+                  <button type="button" class="split-recommend__btn" @click="applyRecommendation(rec)">
+                    <span class="split-recommend__title">
+                      {{ splitModeLabel(rec.split_mode) }}
+                      <span v-if="idx === 0" class="split-recommend__badge">{{ t('kb.applyRecommend') }}</span>
+                    </span>
+                    <span class="split-recommend__reason">{{ rec.reason }}</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <div v-if="splitCompare?.comparisons?.length" class="split-compare">
+              <div class="field__label">{{ t('kb.splitCompare') }}</div>
+              <div class="split-compare__row">
+                <button
+                  v-for="cmp in splitCompare.comparisons"
+                  :key="cmp.split_mode"
+                  type="button"
+                  class="split-compare__card"
+                  :class="{ 'split-compare__card--active': parseForm.split_mode === cmp.split_mode }"
+                  @click="selectCompareMode(cmp.split_mode)"
+                >
+                  <strong>{{ splitModeLabel(cmp.split_mode) }}</strong>
+                  <span class="cf-muted">
+                    {{ t('kb.splitCompareHint', {
+                      chunks: cmp.total_chunks,
+                      avg: cmp.metrics?.avg_chars ?? 0,
+                      ratio: cmp.metrics?.overlap_ratio ?? 0,
+                    }) }}
+                  </span>
+                </button>
+              </div>
+            </div>
             <div class="parse-grid">
               <div class="field">
                 <label class="field__label">
@@ -1221,6 +1266,9 @@
               <div v-for="chunk in chunkPreview.chunks" :key="chunk.index" class="chunk-preview-item">
                 <div class="chunk-preview-item__meta">
                   #{{ chunk.index + 1 }} · {{ chunk.char_count }} {{ t('kb.chars') }}
+                  <span v-if="chunk.heading_path" class="chunk-preview-item__path">
+                    · {{ t('kb.headingPath') }} {{ chunk.heading_path }}
+                  </span>
                 </div>
                 <pre class="chunk-preview-item__body">{{ chunk.content }}</pre>
               </div>
@@ -1362,6 +1410,8 @@ import type {
   SearchResult,
   ParseOptions,
   ChunkPreviewResponse,
+  SplitRecommendation,
+  ComparePreviewResponse,
 } from '@/composables/useKnowledgeBases'
 import { renderChatMarkdown } from '~/utils/chatMarkdown'
 import { CF_ICONS } from '~/constants/icons'
@@ -1386,6 +1436,8 @@ const {
   updateDocLifecycle,
   uploadDoc,
   previewChunksStream,
+  recommendSplits,
+  previewCompare,
   createTextDoc,
   createURLDoc,
   deleteDoc,
@@ -1785,6 +1837,9 @@ const chunkPreviewLoading = ref(false)
 const chunkPreview = ref<ChunkPreviewResponse | null>(null)
 const chunkPreviewError = ref('')
 const chunkPreviewPhase = ref('')
+const splitRecommendLoading = ref(false)
+const splitRecommendations = ref<SplitRecommendation[]>([])
+const splitCompare = ref<ComparePreviewResponse | null>(null)
 const parseForm = reactive({
   chunk_size: 512,
   chunk_overlap: 50,
@@ -1792,10 +1847,19 @@ const parseForm = reactive({
   split_separator: '\\n\\n',
 })
 const splitModeOptions = computed(() => [
+  { label: t('kb.splitStructure'), value: 'structure' },
   { label: t('kb.splitRecursive'), value: 'recursive' },
   { label: t('kb.splitFixed'), value: 'fixed' },
   { label: t('kb.splitSeparator'), value: 'separator' },
 ])
+
+function splitModeLabel(mode: string) {
+  const m = (mode || '').toLowerCase()
+  if (m === 'structure' || m === 'header_recursive') return t('kb.splitStructure')
+  if (m === 'fixed' || m === 'fixed_size') return t('kb.splitFixed')
+  if (m === 'separator' || m === 'by_separator') return t('kb.splitSeparator')
+  return t('kb.splitRecursive')
+}
 const textFormatOptions = computed(() => [
   { label: 'Markdown (.md)', value: 'md' },
   { label: 'Plain text (.txt)', value: 'txt' },
@@ -1975,11 +2039,61 @@ function resetUploadState() {
   chunkPreview.value = null
   chunkPreviewError.value = ''
   chunkPreviewLoading.value = false
+  splitRecommendLoading.value = false
+  splitRecommendations.value = []
+  splitCompare.value = null
   parseForm.chunk_size = selectedKB.value?.chunk_size || 512
   parseForm.chunk_overlap = selectedKB.value?.chunk_overlap ?? 50
   parseForm.split_mode = selectedKB.value?.split_mode || 'recursive'
   const sep = selectedKB.value?.split_separator || '\n\n'
   parseForm.split_separator = sep === '\n\n' ? '\\n\\n' : sep
+}
+
+async function loadSplitAdvice() {
+  const item = previewableItem.value
+  const file = item ? fileForPreview(item) : null
+  if (!selectedKB.value || !file || oversizedFile()) {
+    splitRecommendations.value = []
+    splitCompare.value = null
+    return
+  }
+  splitRecommendLoading.value = true
+  try {
+    const recRes = await recommendSplits(selectedKB.value.id, file, currentParseOptions())
+    if (recRes.error || !recRes.data?.recommendations?.length) {
+      splitRecommendations.value = []
+      splitCompare.value = null
+      return
+    }
+    splitRecommendations.value = recRes.data.recommendations
+    const top = recRes.data.recommendations[0]
+    if (top) {
+      parseForm.split_mode = top.split_mode || 'recursive'
+      if (top.chunk_size) parseForm.chunk_size = top.chunk_size
+      if (top.chunk_overlap != null) parseForm.chunk_overlap = top.chunk_overlap
+    }
+    const modes = recRes.data.recommendations.map((r) => r.split_mode).filter(Boolean)
+    const cmpRes = await previewCompare(selectedKB.value.id, file, modes, currentParseOptions())
+    if (!cmpRes.error && cmpRes.data) {
+      splitCompare.value = cmpRes.data
+    } else {
+      splitCompare.value = null
+    }
+  } finally {
+    splitRecommendLoading.value = false
+  }
+}
+
+function applyRecommendation(rec: SplitRecommendation) {
+  parseForm.split_mode = rec.split_mode || 'recursive'
+  if (rec.chunk_size) parseForm.chunk_size = rec.chunk_size
+  if (rec.chunk_overlap != null) parseForm.chunk_overlap = rec.chunk_overlap
+  void handlePreviewChunks()
+}
+
+function selectCompareMode(mode: string) {
+  parseForm.split_mode = mode || 'recursive'
+  void handlePreviewChunks()
 }
 
 function goParseStep() {
@@ -1988,9 +2102,12 @@ function goParseStep() {
     return
   }
   chunkPreview.value = null
+  splitRecommendations.value = []
+  splitCompare.value = null
   const big = oversizedFile()
   chunkPreviewError.value = big ? tooLargeMessage(big) : ''
   uploadStep.value = 2
+  void loadSplitAdvice()
 }
 
 function goConfirmStep() {
@@ -3852,6 +3969,87 @@ onBeforeUnmount(() => {
   line-height: 1.45;
   font-family: var(--font-mono, ui-monospace, monospace);
   color: var(--cf-ink);
+}
+
+.chunk-preview-item__path {
+  color: var(--cf-ink-soft);
+}
+
+.split-recommend__list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.split-recommend__btn {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--cf-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.split-recommend__item--active .split-recommend__btn,
+.split-recommend__btn:hover {
+  border-color: color-mix(in oklab, var(--cf-accent, #3b82f6) 55%, var(--cf-line));
+  background: color-mix(in oklab, var(--cf-ink) 3%, transparent);
+}
+
+.split-recommend__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.split-recommend__badge {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--cf-accent, #3b82f6) 18%, transparent);
+  color: var(--cf-ink);
+}
+
+.split-recommend__reason {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--cf-ink-soft);
+  line-height: 1.4;
+}
+
+.split-compare__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.split-compare__card {
+  text-align: left;
+  border: 1px solid var(--cf-line);
+  border-radius: 10px;
+  padding: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+}
+
+.split-compare__card--active {
+  border-color: color-mix(in oklab, var(--cf-accent, #3b82f6) 55%, var(--cf-line));
+  background: color-mix(in oklab, var(--cf-ink) 3%, transparent);
 }
 
 @media (max-width: 640px) {
