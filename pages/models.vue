@@ -604,16 +604,16 @@
             <UInput
               v-model="form.name"
               class="w-full"
+              :maxlength="100"
               :placeholder="t('models.providerNamePh')"
               :color="errors.name ? 'error' : undefined"
               @update:model-value="errors.name = ''"
             />
-            <p class="field__hint">{{ t('models.providerNameHint') }}</p>
             <p v-if="errors.name" class="field__error">{{ errors.name }}</p>
           </div>
 
           <div class="field">
-            <label class="field__label">API Key <span v-if="dialogMode === 'create'" class="field__req" aria-hidden="true">*</span></label>
+            <label class="field__label">API Key <span class="field__req" :class="{ 'field__req--pad': dialogMode !== 'create' }" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.api_key"
               class="w-full"
@@ -626,7 +626,7 @@
           </div>
 
           <div class="field">
-            <label class="field__label">Base URL</label>
+            <label class="field__label">Base URL <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.base_url"
               class="w-full"
@@ -636,7 +636,7 @@
           </div>
 
           <div class="field">
-            <label class="field__label">{{ t('models.capabilities') }}</label>
+            <label class="field__label">{{ t('models.capabilities') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <div class="cap-groups">
               <div class="cap-group">
                 <div class="cap-group-title">{{ t('models.capGroupChat') }}</div>
@@ -669,7 +669,7 @@
           </div>
 
           <div v-if="form.capabilities.includes('chat')" class="field">
-            <label class="field__label">{{ t('models.defaultModel') }}</label>
+            <label class="field__label">{{ t('models.defaultModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.default_model"
               class="w-full"
@@ -693,7 +693,7 @@
           </div>
 
           <div v-if="form.capabilities.includes('embedding')" class="field">
-            <label class="field__label">{{ t('models.embeddingModel') }}</label>
+            <label class="field__label">{{ t('models.embeddingModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.embedding_model"
               class="w-full"
@@ -715,7 +715,7 @@
           </div>
 
           <div v-if="form.capabilities.includes('rerank')" class="field">
-            <label class="field__label">{{ t('models.rerankModel') }}</label>
+            <label class="field__label">{{ t('models.rerankModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.rerank_model"
               class="w-full"
@@ -738,7 +738,7 @@
           </div>
 
           <div v-if="form.capabilities.includes('vision')" class="field">
-            <label class="field__label">{{ t('models.visionModel') }}</label>
+            <label class="field__label">{{ t('models.visionModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.vision_model"
               class="w-full"
@@ -748,7 +748,7 @@
           </div>
 
           <div v-if="form.capabilities.includes('asr')" class="field">
-            <label class="field__label">{{ t('models.asrModel') }}</label>
+            <label class="field__label">{{ t('models.asrModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <UInput
               v-model="form.asr_model"
               class="w-full"
@@ -771,7 +771,7 @@
           </div>
 
           <div v-if="form.provider === 'openrouter'" class="field">
-            <label class="field__label">Extra Headers</label>
+            <label class="field__label">Extra Headers <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <UTextarea
               v-model="form.extra_headers_raw"
               class="w-full"
@@ -783,20 +783,21 @@
             </p>
           </div>
 
-          <div class="field">
-            <label class="field__label">{{ t('models.priority') }}</label>
+          <div class="field field--priority">
+            <label class="field__label">{{ t('models.priority') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <UInput
               v-model.number="form.priority"
-              class="w-full"
+              class="priority-input"
               type="number"
               :min="0"
-              :max="100"
+              :max="10"
+              @blur="form.priority = clampPriority(form.priority)"
             />
             <p class="field__hint">{{ t('models.priorityHint') }}</p>
           </div>
 
           <div v-if="isAdmin" class="field">
-            <label class="field__label">{{ t('models.scopePublic') }}</label>
+            <label class="field__label">{{ t('models.scopePublic') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
             <div class="scope-toggle">
               <USwitch v-model="form.is_public" />
               <span class="field__hint">{{ t('models.scopePublicHint') }}</span>
@@ -957,6 +958,13 @@ function formatCapLabels(caps?: string[]) {
 
 function canWrite(p: AIProvider) {
   return p.can_write === true
+}
+
+function clampPriority(n: number) {
+  const v = Number.isFinite(n) ? Math.round(n) : 0
+  if (v < 0) return 0
+  if (v > 10) return 10
+  return v
 }
 
 /** 卡片大字已经是厂商官方名时，不再重复第二行小字。 */
@@ -1204,7 +1212,7 @@ const form = reactive({
   asr_model: '',
   capabilities: ['chat'] as string[],
   extra_headers_raw: '',
-  priority: 10,
+  priority: 0,
   is_public: false,
 })
 
@@ -1387,7 +1395,13 @@ function validate() {
   if (form.provider && form.provider !== 'custom') {
     form.name = providerLabel(form.provider) || form.provider
   }
-  errors.name = form.provider === 'custom' && !form.name.trim() ? t('models.needName') : ''
+  if (form.provider === 'custom' && !form.name.trim()) {
+    errors.name = t('models.needName')
+  } else if (form.provider === 'custom' && [...form.name.trim()].length > 100) {
+    errors.name = t('models.nameTooLong')
+  } else {
+    errors.name = ''
+  }
   if (dialogMode.value === 'create') {
     errors.api_key = form.api_key.trim() ? '' : t('models.needKey')
   } else {
@@ -1407,7 +1421,7 @@ function fillFormFromProvider(p: AIProvider) {
   form.vision_model = p.vision_model || ''
   form.asr_model = p.asr_model || ''
   form.capabilities = p.capabilities?.length ? [...p.capabilities] : ['chat']
-  form.priority = p.priority
+  form.priority = clampPriority(p.priority)
   form.is_public = p.scope === 'public'
   if (p.extra_headers) {
     try {
@@ -1552,6 +1566,7 @@ const reTest = async () => {
 
 const handleSubmit = async () => {
   if (!validate()) return
+  form.priority = clampPriority(form.priority)
 
   submitting.value = true
   try {
@@ -1633,7 +1648,7 @@ const resetForm = () => {
   form.asr_model = ''
   form.capabilities = ['chat']
   form.extra_headers_raw = ''
-  form.priority = 10
+  form.priority = 0
   form.is_public = false
   errors.provider = ''
   errors.name = ''
@@ -2388,9 +2403,34 @@ onMounted(() => {
   text-align: right;
 }
 
+.form-grid.cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack),
+.field.field--priority {
+  grid-template-columns: 6.25rem 4.75rem minmax(0, 1fr);
+  align-items: center;
+}
+
+.cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack) > .priority-input,
+.cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack) > :nth-child(2) {
+  grid-column: 2;
+}
+
+.cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack) > .field__hint {
+  grid-column: 3;
+  margin: 0;
+  padding-top: 0;
+}
+
+.priority-input {
+  width: 4.75rem;
+}
+
 .field__req {
   color: var(--cf-danger);
   font-weight: 600;
+}
+
+.field__req--pad {
+  visibility: hidden;
 }
 
 @container (max-width: 420px) {
@@ -2404,6 +2444,10 @@ onMounted(() => {
     grid-row: auto;
     padding-top: 0;
     text-align: left;
+  }
+
+  .field--priority > .field__hint {
+    grid-column: 1;
   }
 }
 
@@ -2484,8 +2528,13 @@ onMounted(() => {
   }
 
   .field,
+  .form-grid.cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack),
   .form-grid.cf-form-inline .field:not(.field--row):not(.field--compact):not(.field--stack) {
     grid-template-columns: 1fr;
+  }
+
+  .cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack) > .field__hint {
+    grid-column: 1;
   }
 
   .field > :not(.field__label),
