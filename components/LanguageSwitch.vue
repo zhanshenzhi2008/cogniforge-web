@@ -40,6 +40,7 @@ const menuItems = computed<DropdownMenuItem[]>(() =>
 .lang-switch {
   /* 避免父级 ghost 文字色盖过选中态 */
   color: var(--cf-ink-soft);
+  height: 2rem;
 }
 
 .lang-switch__pair {
