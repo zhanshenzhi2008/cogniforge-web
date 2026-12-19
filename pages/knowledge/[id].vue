@@ -1063,7 +1063,7 @@
 
             <div v-else-if="dataSourceKind === 'web'" class="source-pane">
               <p class="source-pane__hint">{{ t('kb.sourceWebHint') }}</p>
-              <div class="source-form">
+              <div class="source-form cf-form-inline">
                 <div class="field">
                   <label class="field__label">{{ t('kb.sourceWebUrl') }}</label>
                   <UInput v-model="webForm.url" :placeholder="t('kb.sourceWebUrlPh')" />
@@ -1089,7 +1089,7 @@
 
             <div v-else class="source-pane">
               <p class="source-pane__hint">{{ t('kb.sourceTextHint') }}</p>
-              <div class="source-form source-form--text">
+              <div class="source-form source-form--text cf-form-inline">
                 <div class="field">
                   <label class="field__label">{{ t('kb.sourceTextName') }}</label>
                   <UInput v-model="textForm.name" :placeholder="t('kb.sourceTextNamePh')" />
@@ -3755,6 +3755,25 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 12px;
   max-width: 640px;
+}
+
+.source-form .field {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: start;
+}
+
+.source-form .field > :not(.field__label) {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.source-form .field__label {
+  grid-column: 1;
+  grid-row: 1;
+  padding-top: 7px;
 }
 
 .source-form--text .field--full {

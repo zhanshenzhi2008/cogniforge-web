@@ -427,7 +427,7 @@
                 <div
                   v-for="v in startVariables"
                   :key="v.name"
-                  class="field"
+                  class="field field--stack"
                 >
                   <label class="field__label">
                     {{ v.name }}
@@ -675,7 +675,7 @@
       :ui="{ content: 'sm:max-w-md' }"
     >
       <template #body>
-        <div class="form-grid">
+        <div class="form-grid cf-form-inline">
           <div class="field">
             <label class="field__label">{{ t('common.name') }}</label>
             <UInput v-model="workflowBasicInfo.name" class="w-full" :placeholder="t('editor.namePh')" />
@@ -724,7 +724,7 @@
     >
       <template #body>
         <p class="debug-hint debug-hint--compact">{{ t('editor.schedulesHint') }}</p>
-        <div class="form-grid" style="margin-top: 12px">
+        <div class="form-grid cf-form-inline" style="margin-top: 12px">
           <div class="field">
             <label class="field__label">{{ t('editor.cronExpr') }}</label>
             <UInput v-model="scheduleForm.cron" class="w-full font-mono text-xs" :placeholder="t('editor.cronExprPh')" />
@@ -835,7 +835,7 @@
       :ui="{ content: 'max-w-md w-full' }"
     >
       <template #body>
-        <div v-if="selectedNode" class="form-grid">
+        <div v-if="selectedNode" class="form-grid cf-form-inline">
           <div class="field">
             <label class="field__label">{{ t('editor.nodeName') }}</label>
             <UInput v-model="nodeConfig.name" class="w-full" :placeholder="t('editor.nodeNamePh')" />
@@ -5631,22 +5631,55 @@ onMounted(() => {
 }
 
 .field {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: start;
+}
+
+.field > :not(.field__label) {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.field__label {
+  grid-column: 1;
+  grid-row: 1;
+  padding-top: 7px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--cf-ink-soft, #64748b);
+}
+/* 覆盖 .field 的 grid：标签左、开关右，同一水平 */
+.field.field--row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.field.field--row > :not(.field__label) {
+  grid-column: auto;
+}
+
+.field.field--row .field__label {
+  padding-top: 0;
+}
+
+.field.field--stack {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.field__label {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--cf-ink-soft, #64748b);
-}
-/* 覆盖 .field 的 column：标签左、开关右，同一水平 */
-.field.field--row {
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+.field.field--stack > :not(.field__label),
+.field.field--stack .field__label {
+  grid-column: auto;
+  grid-row: auto;
+  padding-top: 0;
 }
 
 .field.field--row > div:first-child {

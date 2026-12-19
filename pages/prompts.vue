@@ -345,9 +345,11 @@
       <template #content>
         <div class="modal-body">
           <h3>{{ t('prompts.import') }}</h3>
-          <div class="field">
-            <label class="field__label">{{ t('prompts.importFrom') }}</label>
-            <USelect v-model="importKind" class="w-full" :items="importKindOptions" />
+          <div class="cf-form-inline">
+            <div class="field">
+              <label class="field__label">{{ t('prompts.importFrom') }}</label>
+              <USelect v-model="importKind" class="w-full" :items="importKindOptions" />
+            </div>
           </div>
           <USelect
             v-if="importKind === 'agent'"
@@ -1107,6 +1109,9 @@ onMounted(() => {
 .var-input { flex: 1; }
 .preview-label { font-size: 12px; color: var(--cf-ink-soft); margin: 8px 0 4px; }
 .modal-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.cf-form-inline .field { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); column-gap: 12px; row-gap: 6px; align-items: start; }
+.cf-form-inline .field > :not(.field__label) { grid-column: 2; min-width: 0; }
+.cf-form-inline .field__label { grid-column: 1; grid-row: 1; padding-top: 7px; font-size: 0.875rem; font-weight: 500; }
 .modal-body h3 { margin: 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .delete-text { margin: 0; line-height: 1.5; }

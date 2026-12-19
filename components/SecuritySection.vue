@@ -289,6 +289,11 @@ const goToSessions = () => {
 }
 
 .form-row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 4px;
+  align-items: start;
   margin-bottom: 12px;
 }
 
@@ -296,12 +301,21 @@ const goToSessions = () => {
   margin-bottom: 0;
 }
 
+.form-row > :not(.form-label) {
+  grid-column: 2;
+  min-width: 0;
+}
+
 .form-label {
+  grid-column: 1;
+  grid-row: 1;
   display: block;
+  padding-top: 6px;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.3;
   color: var(--cf-ink);
-  margin-bottom: 6px;
+  margin-bottom: 0;
 }
 
 .password-strength-wrapper {

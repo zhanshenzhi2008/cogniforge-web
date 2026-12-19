@@ -548,10 +548,9 @@
         </div>
 
         <!-- Create / Edit form -->
-        <form v-else id="provider-form" class="form-grid" @submit.prevent="handleSubmit">
+        <form v-else id="provider-form" class="form-grid cf-form-inline" @submit.prevent="handleSubmit">
           <div class="field">
             <label class="field__label">{{ t('models.vendor') }}</label>
-            <p class="field__hint">{{ t('models.presetHint') }}</p>
             <div class="provider-type-grid">
               <div
                 v-for="preset in presetList"
@@ -565,6 +564,7 @@
                 <span v-if="preset.local" class="local-badge">{{ t('models.local') }}</span>
               </div>
             </div>
+            <p class="field__hint">{{ t('models.presetHint') }}</p>
             <div v-if="form.provider" class="vendor-preview">
               <span class="vendor-preview-kicker">{{ t('models.cardPreviewKicker') }}</span>
               <span class="provider-name">{{ form.name.trim() || t('models.cardPreviewName') }}</span>
@@ -1850,6 +1850,7 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  padding-top: 4px;
 }
 .cap-check {
   display: inline-flex;
@@ -2216,19 +2217,43 @@ onMounted(() => {
 .form-grid {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  container-type: inline-size;
 }
 
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: start;
+}
+
+.field > :not(.field__label) {
+  grid-column: 2;
 }
 
 .field__label {
+  grid-column: 1;
+  grid-row: 1;
+  padding-top: 7px;
   font-size: 0.875rem;
   font-weight: 500;
+  line-height: 1.3;
   color: var(--cf-ink);
+}
+
+@container (max-width: 420px) {
+  .field {
+    grid-template-columns: 1fr;
+  }
+
+  .field > :not(.field__label),
+  .field__label {
+    grid-column: 1;
+    grid-row: auto;
+    padding-top: 0;
+  }
 }
 
 .field__error {
