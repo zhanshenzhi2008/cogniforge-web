@@ -447,7 +447,7 @@
               {{ t('teams.newChat') }}
             </CfButton>
           </div>
-          <UFormField :label="t('teams.previewGoal')" orientation="horizontal">
+          <UFormField :label="t('teams.previewGoal')">
             <UInput
               v-model="previewGoal"
               class="w-full"

@@ -427,7 +427,7 @@
                 <div
                   v-for="v in startVariables"
                   :key="v.name"
-                  class="field field--stack"
+                  class="field"
                 >
                   <label class="field__label">
                     {{ v.name }}
@@ -835,7 +835,7 @@
       :ui="{ content: 'max-w-md w-full' }"
     >
       <template #body>
-        <div v-if="selectedNode" class="form-grid cf-form-inline">
+        <div v-if="selectedNode" class="form-grid">
           <div class="field">
             <label class="field__label">{{ t('editor.nodeName') }}</label>
             <UInput v-model="nodeConfig.name" class="w-full" :placeholder="t('editor.nodeNamePh')" />
@@ -5631,6 +5631,19 @@ onMounted(() => {
 }
 
 .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field__label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--cf-ink-soft, #64748b);
+}
+
+/* 仅编辑弹窗：标签左、值右。节点侧栏、调试输入保持原竖排。 */
+.form-grid.cf-form-inline .field {
   display: grid;
   grid-template-columns: 6.5rem minmax(0, 1fr);
   column-gap: 12px;
@@ -5638,48 +5651,24 @@ onMounted(() => {
   align-items: start;
 }
 
-.field > :not(.field__label) {
+.form-grid.cf-form-inline .field > :not(.field__label) {
   grid-column: 2;
   min-width: 0;
 }
 
-.field__label {
+.form-grid.cf-form-inline .field__label {
   grid-column: 1;
   grid-row: 1;
   padding-top: 7px;
-  font-size: 0.8125rem;
-  font-weight: 500;
   line-height: 1.3;
-  color: var(--cf-ink-soft, #64748b);
 }
-/* 覆盖 .field 的 grid：标签左、开关右，同一水平 */
+
+/* 覆盖 .field 的 column：标签左、开关右，同一水平 */
 .field.field--row {
-  display: flex;
   flex-direction: row;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-}
-
-.field.field--row > :not(.field__label) {
-  grid-column: auto;
-}
-
-.field.field--row .field__label {
-  padding-top: 0;
-}
-
-.field.field--stack {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field.field--stack > :not(.field__label),
-.field.field--stack .field__label {
-  grid-column: auto;
-  grid-row: auto;
-  padding-top: 0;
 }
 
 .field.field--row > div:first-child {
