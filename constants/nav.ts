@@ -22,7 +22,7 @@ export const APP_PRIMARY_NAV: AppNavItem[] = [
     children: [
       { key: 'models', to: '/models', roles: ['admin', 'user'] },
       { key: 'keys', to: '/keys', roles: ['admin', 'user'] },
-      { key: 'mcp', to: '/mcp', roles: ['admin', 'user'] },
+      { key: 'tools', to: '/tools', roles: ['admin', 'user'] },
       { key: 'prompts', to: '/prompts', roles: ['admin', 'user'] },
       { key: 'evals', to: '/evals', roles: ['admin', 'user'] },
     ],
@@ -63,6 +63,8 @@ export function filterNavItems(items: AppNavItem[], role: string | undefined | n
 export function resolveActiveNavKey(path: string): string {
   // 旧书签 /teams → 仍点亮「智能体」
   if (path === '/teams' || path.startsWith('/teams/')) return 'agents'
+  // 旧书签 /mcp → 工具页（跳转前也能点亮配置）
+  if (path === '/mcp' || path.startsWith('/mcp/')) return 'tools'
   const all = [...flattenNav(APP_PRIMARY_NAV), ...flattenNav(APP_ACCOUNT_NAV)]
   const match = all.find(item =>
     item.to === '/' ? path === '/' : !!item.to && (path === item.to || path.startsWith(`${item.to}/`)),
