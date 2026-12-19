@@ -13,54 +13,56 @@
       </div>
     </div>
 
-    <!-- 对话 / 向量默认：只认明确设过的，不把首个已启用装成默认 -->
-    <div class="default-pickers">
-      <div class="default-picker">
-        <div class="default-picker-head">
-          <span class="default-picker-label">{{ t('models.activeChat') }}</span>
-          <UBadge size="sm" variant="subtle" color="warning">
-            {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
-          </UBadge>
+    <!-- 区域一：默认配置。只决定「没另选时用谁」，不是供应商清单 -->
+    <section class="models-section" aria-labelledby="models-defaults-title">
+      <div class="models-section-head">
+        <div>
+          <h2 id="models-defaults-title" class="models-section-title">{{ t('models.defaultsSection') }}</h2>
+          <p class="models-section-desc">{{ t('models.defaultsSectionDesc') }}</p>
         </div>
-        <USelect
-          class="default-picker-select"
-          :model-value="selectedChatDefaultId || undefined"
-          :items="chatDefaultItems"
-          value-key="value"
-          :placeholder="chatDefaultItems.length ? t('models.defaultUnset') : t('models.needEnableChat')"
-          :disabled="!chatDefaultItems.length"
-          @update:model-value="onPickChatDefault"
-        />
       </div>
-      <div class="default-picker">
-        <div class="default-picker-head">
-          <span class="default-picker-label">{{ t('models.activeEmbed') }}</span>
-          <UBadge size="sm" variant="subtle" color="warning">
-            {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
-          </UBadge>
+      <div class="default-pickers">
+        <div v-for="group in defaultGroups" :key="group.key" class="default-group">
+          <div class="default-group-title">{{ group.title }}</div>
+          <div v-for="slot in group.slots" :key="slot.purpose" class="default-picker">
+            <div class="default-picker-head">
+              <span class="default-picker-label">{{ slot.label }}</span>
+              <UBadge size="sm" variant="subtle" color="warning">
+                {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
+              </UBadge>
+            </div>
+            <USelect
+              class="default-picker-select"
+              :model-value="slot.selectedId || undefined"
+              :items="slot.items"
+              value-key="value"
+              :placeholder="slot.items.length ? t('models.defaultUnset') : slot.emptyHint"
+              :disabled="!slot.items.length"
+              @update:model-value="(id: string | undefined) => onPickDefault(slot.purpose, id)"
+            />
+          </div>
         </div>
-        <USelect
-          class="default-picker-select"
-          :model-value="selectedEmbedDefaultId || undefined"
-          :items="embedDefaultItems"
-          value-key="value"
-          :placeholder="embedDefaultItems.length ? t('models.defaultUnset') : t('models.needEnableEmbed')"
-          :disabled="!embedDefaultItems.length"
-          @update:model-value="onPickEmbedDefault"
-        />
+        <p class="default-picker-hint">{{ t('models.defaultPickerHint') }}</p>
       </div>
-      <p class="default-picker-hint">{{ t('models.defaultPickerHint') }}</p>
-    </div>
+    </section>
 
     <div v-if="!providers.length && !loading" class="no-active-strip">
       {{ t('models.noActive') }}
       <CfButton tone="primary" icon="i-lucide-plus" @click="handleCreate">{{ t('models.add') }}</CfButton>
     </div>
 
-    <div class="list-toolbar">
-      <span class="list-count">{{ t('models.modelsSection') }} · {{ t('models.count', { n: modelProviders.length }) }}</span>
-      <span class="list-hint">{{ t('models.hint') }}</span>
-    </div>
+    <!-- 区域二：已保存的模型供应商 -->
+    <section class="models-section" aria-labelledby="models-providers-title">
+      <div class="models-section-head">
+        <div>
+          <h2 id="models-providers-title" class="models-section-title">
+            {{ t('models.modelsSection') }}
+            <span class="models-section-count">{{ t('models.count', { n: modelProviders.length }) }}</span>
+          </h2>
+          <p class="models-section-desc">{{ t('models.modelsSectionDesc') }}</p>
+        </div>
+        <span class="list-hint">{{ t('models.hint') }}</span>
+      </div>
 
     <div v-if="loading" class="cf-panel">
       <CfLoadingState />
@@ -110,6 +112,8 @@
             <UBadge v-if="hasCap(p, 'chat')" size="sm" variant="subtle">{{ t('models.capChat') }}</UBadge>
             <UBadge v-if="hasCap(p, 'embedding')" size="sm" variant="subtle">{{ t('models.capEmbed') }}</UBadge>
             <UBadge v-if="hasCap(p, 'rerank')" size="sm" variant="subtle" color="info">{{ t('models.capRerank') }}</UBadge>
+            <UBadge v-if="hasCap(p, 'vision')" size="sm" variant="subtle" color="info">{{ t('models.capVision') }}</UBadge>
+            <UBadge v-if="hasCap(p, 'asr')" size="sm" variant="subtle">{{ t('models.capAsr') }}</UBadge>
             <UBadge v-if="hasCap(p, 'web_fetch')" size="sm" variant="subtle" color="warning">{{ t('models.capWebFetch') }}</UBadge>
           </div>
           <code class="model-code" :title="p.default_model || ''">{{ p.default_model || '—' }}</code>
@@ -276,12 +280,18 @@
         </table>
       </div>
     </div>
+    </section>
 
-    <!-- 工具：仅网页抓取等非模型能力 -->
-    <div v-if="!loading && toolProviders.length" class="tools-section">
-      <div class="list-toolbar">
-        <span class="list-count">{{ t('models.toolsSection') }} · {{ t('models.toolsCount', { n: toolProviders.length }) }}</span>
-        <span class="list-hint">{{ t('models.toolsSectionHint') }}</span>
+    <!-- 区域三：工具（非模型） -->
+    <section v-if="!loading && toolProviders.length" class="models-section tools-section" aria-labelledby="models-tools-title">
+      <div class="models-section-head">
+        <div>
+          <h2 id="models-tools-title" class="models-section-title">
+            {{ t('models.toolsSection') }}
+            <span class="models-section-count">{{ t('models.toolsCount', { n: toolProviders.length }) }}</span>
+          </h2>
+          <p class="models-section-desc">{{ t('models.toolsSectionHint') }}</p>
+        </div>
       </div>
       <div v-if="viewMode === 'card'" class="provider-grid">
         <div
@@ -417,7 +427,7 @@
           </table>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- Add / view / edit (same modal) -->
     <CfModal
@@ -489,8 +499,16 @@
               <dd><code class="model-code">{{ viewingProvider.rerank_model || '—' }}</code></dd>
             </div>
             <div class="detail-row">
+              <dt>{{ t('models.visionModel') }}</dt>
+              <dd><code class="model-code">{{ viewingProvider.vision_model || viewingProvider.default_model || '—' }}</code></dd>
+            </div>
+            <div class="detail-row">
+              <dt>{{ t('models.asrModel') }}</dt>
+              <dd><code class="model-code">{{ viewingProvider.asr_model || '—' }}</code></dd>
+            </div>
+            <div class="detail-row">
               <dt>{{ t('models.capabilities') }}</dt>
-              <dd>{{ (viewingProvider.capabilities || ['chat']).join(', ') }}</dd>
+              <dd>{{ formatCapLabels(viewingProvider.capabilities) }}</dd>
             </div>
             <div class="detail-row">
               <dt>Base URL</dt>
@@ -601,11 +619,33 @@
 
           <div class="field">
             <label class="field__label">{{ t('models.capabilities') }}</label>
-            <div class="cap-checks">
-              <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="chat" :disabled="isFirecrawlForm"> {{ t('models.capChat') }}</label>
-              <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="embedding" :disabled="isFirecrawlForm"> {{ t('models.capEmbed') }}</label>
-              <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="rerank" :disabled="isFirecrawlForm"> {{ t('models.capRerank') }}</label>
-              <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="web_fetch"> {{ t('models.capWebFetch') }}</label>
+            <div class="cap-groups">
+              <div class="cap-group">
+                <div class="cap-group-title">{{ t('models.capGroupChat') }}</div>
+                <div class="cap-checks">
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="chat" :disabled="isFirecrawlForm"> {{ t('models.capChat') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="vision" :disabled="isFirecrawlForm"> {{ t('models.capVision') }}</label>
+                </div>
+              </div>
+              <div class="cap-group">
+                <div class="cap-group-title">{{ t('models.capGroupRetrieve') }}</div>
+                <div class="cap-checks">
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="embedding" :disabled="isFirecrawlForm"> {{ t('models.capEmbed') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="rerank" :disabled="isFirecrawlForm"> {{ t('models.capRerank') }}</label>
+                </div>
+              </div>
+              <div class="cap-group">
+                <div class="cap-group-title">{{ t('models.capGroupSpeech') }}</div>
+                <div class="cap-checks">
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="asr" :disabled="isFirecrawlForm"> {{ t('models.capAsr') }}</label>
+                </div>
+              </div>
+              <div class="cap-group">
+                <div class="cap-group-title">{{ t('models.capGroupTools') }}</div>
+                <div class="cap-checks">
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="web_fetch"> {{ t('models.capWebFetch') }}</label>
+                </div>
+              </div>
             </div>
             <p class="field__hint">{{ capabilitiesHintText }}</p>
           </div>
@@ -677,6 +717,39 @@
               </button>
             </div>
             <p class="field__hint">{{ t('models.rerankModelHint') }}</p>
+          </div>
+
+          <div v-if="form.capabilities.includes('vision')" class="field">
+            <label class="field__label">{{ t('models.visionModel') }}</label>
+            <UInput
+              v-model="form.vision_model"
+              class="w-full"
+              :placeholder="t('models.visionModelPh')"
+            />
+            <p class="field__hint">{{ t('models.visionModelHint') }}</p>
+          </div>
+
+          <div v-if="form.capabilities.includes('asr')" class="field">
+            <label class="field__label">{{ t('models.asrModel') }}</label>
+            <UInput
+              v-model="form.asr_model"
+              class="w-full"
+              :placeholder="t('models.asrModelPh')"
+            />
+            <div v-if="suggestedASRItems.length" class="suggest-chips">
+              <span class="suggest-chips-label">{{ t('models.suggestModels') }}</span>
+              <button
+                v-for="m in suggestedASRItems"
+                :key="m.value"
+                type="button"
+                class="suggest-chip"
+                :class="{ active: form.asr_model === m.value }"
+                @click="form.asr_model = m.value"
+              >
+                {{ m.label }}
+              </button>
+            </div>
+            <p class="field__hint">{{ t('models.asrModelHint') }}</p>
           </div>
 
           <div v-if="form.provider === 'openrouter'" class="field">
@@ -838,6 +911,23 @@ function hasCap(p: AIProvider, cap: string) {
   return caps.includes(cap)
 }
 
+function capLabel(cap: string) {
+  const map: Record<string, string> = {
+    chat: t('models.capChat'),
+    vision: t('models.capVision'),
+    embedding: t('models.capEmbed'),
+    rerank: t('models.capRerank'),
+    asr: t('models.capAsr'),
+    web_fetch: t('models.capWebFetch'),
+  }
+  return map[cap] || cap
+}
+
+function formatCapLabels(caps?: string[]) {
+  const list = caps?.length ? caps : ['chat']
+  return list.map(capLabel).join(' · ')
+}
+
 function canWrite(p: AIProvider) {
   return p.can_write === true
 }
@@ -845,7 +935,7 @@ function canWrite(p: AIProvider) {
 /** 仅网页抓取、无对话/向量/Rerank → 工具区 */
 function isToolOnly(p: AIProvider) {
   const caps = p.capabilities?.length ? p.capabilities : ['chat']
-  const hasModel = caps.some(c => c === 'chat' || c === 'embedding' || c === 'rerank')
+  const hasModel = caps.some(c => c === 'chat' || c === 'embedding' || c === 'rerank' || c === 'vision' || c === 'asr')
   return caps.includes('web_fetch') && !hasModel
 }
 
@@ -858,6 +948,18 @@ function isChatDefault(p: AIProvider) {
 
 function isEmbedDefault(p: AIProvider) {
   return isAdmin.value ? !!p.is_default_embedding : !!p.is_preferred_embedding
+}
+
+function isRerankDefault(p: AIProvider) {
+  return isAdmin.value ? !!p.is_default_rerank : !!p.is_preferred_rerank
+}
+
+function isVisionDefault(p: AIProvider) {
+  return isAdmin.value ? !!p.is_default_vision : !!p.is_preferred_vision
+}
+
+function isAsrDefault(p: AIProvider) {
+  return isAdmin.value ? !!p.is_default_asr : !!p.is_preferred_asr
 }
 
 function defaultChatTip(p: AIProvider) {
@@ -898,14 +1000,99 @@ const selectedEmbedDefaultId = computed(() => {
   return hit?.id || ''
 })
 
-async function onPickChatDefault(id: string | undefined | null) {
-  if (!id || id === selectedChatDefaultId.value) return
-  await handleSetDefault(id, 'chat')
-}
+const rerankDefaultItems = computed(() =>
+  modelProviders.value
+    .filter(p => hasCap(p, 'rerank') && p.is_enabled)
+    .map(p => ({
+      label: `${p.name} · ${p.rerank_model || p.default_model || '—'}`,
+      value: p.id,
+    })),
+)
 
-async function onPickEmbedDefault(id: string | undefined | null) {
-  if (!id || id === selectedEmbedDefaultId.value) return
-  await handleSetDefault(id, 'embedding')
+const visionDefaultItems = computed(() =>
+  modelProviders.value
+    .filter(p => hasCap(p, 'vision') && p.is_enabled)
+    .map(p => ({
+      label: `${p.name} · ${p.vision_model || p.default_model || '—'}`,
+      value: p.id,
+    })),
+)
+
+const asrDefaultItems = computed(() =>
+  modelProviders.value
+    .filter(p => hasCap(p, 'asr') && p.is_enabled)
+    .map(p => ({
+      label: `${p.name} · ${p.asr_model || p.default_model || '—'}`,
+      value: p.id,
+    })),
+)
+
+const selectedRerankDefaultId = computed(() => modelProviders.value.find(p => isRerankDefault(p))?.id || '')
+const selectedVisionDefaultId = computed(() => modelProviders.value.find(p => isVisionDefault(p))?.id || '')
+const selectedAsrDefaultId = computed(() => modelProviders.value.find(p => isAsrDefault(p))?.id || '')
+
+type DefaultPurpose = 'chat' | 'embedding' | 'rerank' | 'vision' | 'asr'
+
+const defaultGroups = computed(() => [
+  {
+    key: 'chat',
+    title: t('models.capGroupChat'),
+    slots: [
+      {
+        purpose: 'chat' as DefaultPurpose,
+        label: t('models.activeChat'),
+        items: chatDefaultItems.value,
+        selectedId: selectedChatDefaultId.value,
+        emptyHint: t('models.needEnableChat'),
+      },
+      {
+        purpose: 'vision' as DefaultPurpose,
+        label: t('models.activeVision'),
+        items: visionDefaultItems.value,
+        selectedId: selectedVisionDefaultId.value,
+        emptyHint: t('models.needEnableVision'),
+      },
+    ],
+  },
+  {
+    key: 'retrieve',
+    title: t('models.capGroupRetrieve'),
+    slots: [
+      {
+        purpose: 'embedding' as DefaultPurpose,
+        label: t('models.activeEmbed'),
+        items: embedDefaultItems.value,
+        selectedId: selectedEmbedDefaultId.value,
+        emptyHint: t('models.needEnableEmbed'),
+      },
+      {
+        purpose: 'rerank' as DefaultPurpose,
+        label: t('models.activeRerank'),
+        items: rerankDefaultItems.value,
+        selectedId: selectedRerankDefaultId.value,
+        emptyHint: t('models.needEnableRerank'),
+      },
+    ],
+  },
+  {
+    key: 'speech',
+    title: t('models.capGroupSpeech'),
+    slots: [
+      {
+        purpose: 'asr' as DefaultPurpose,
+        label: t('models.activeAsr'),
+        items: asrDefaultItems.value,
+        selectedId: selectedAsrDefaultId.value,
+        emptyHint: t('models.needEnableAsr'),
+      },
+    ],
+  },
+])
+
+async function onPickDefault(purpose: DefaultPurpose, id: string | undefined | null) {
+  const current = defaultGroups.value.flatMap(g => g.slots).find(s => s.purpose === purpose)?.selectedId
+  if (!id || id === current) return
+  await handleSetDefault(id, purpose)
 }
 
 const dialogVisible = ref(false)
@@ -945,6 +1132,8 @@ const form = reactive({
   default_model: '',
   embedding_model: '',
   rerank_model: '',
+  vision_model: '',
+  asr_model: '',
   capabilities: ['chat'] as string[],
   extra_headers_raw: '',
   priority: 10,
@@ -1017,6 +1206,9 @@ function fillSuggestionsIfEmpty(key: string) {
   if (!form.rerank_model && meta?.suggestedRerankModels?.length) {
     form.rerank_model = meta.suggestedRerankModels[0].value
   }
+  if (!form.asr_model && meta?.suggestedASRModels?.length) {
+    form.asr_model = meta.suggestedASRModels[0].value
+  }
 }
 
 const isFirecrawlForm = computed(() => isWebFetchOnlyProvider(form.provider))
@@ -1078,6 +1270,13 @@ function selectProvider(key: string) {
   if (rr?.length && form.capabilities.includes('rerank') && (!form.rerank_model || dialogMode.value === 'create')) {
     form.rerank_model = rr[0].value
   }
+  const asr = meta?.suggestedASRModels
+  if (asr?.length && form.capabilities.includes('asr') && (!form.asr_model || dialogMode.value === 'create')) {
+    form.asr_model = asr[0].value
+  }
+  if (form.capabilities.includes('vision') && !form.vision_model && form.default_model) {
+    form.vision_model = form.default_model
+  }
   errors.provider = ''
 }
 
@@ -1102,6 +1301,7 @@ function adoptUrlVendor() {
 const suggestedModelItems = computed(() => getProviderMeta(form.provider)?.suggestedModels || [])
 const suggestedEmbeddingItems = computed(() => getProviderMeta(form.provider)?.suggestedEmbeddingModels || [])
 const suggestedRerankItems = computed(() => getProviderMeta(form.provider)?.suggestedRerankModels || [])
+const suggestedASRItems = computed(() => getProviderMeta(form.provider)?.suggestedASRModels || [])
 
 function validate() {
   errors.provider = form.provider ? '' : t('models.needType')
@@ -1122,6 +1322,8 @@ function fillFormFromProvider(p: AIProvider) {
   form.default_model = p.default_model || ''
   form.embedding_model = p.embedding_model || ''
   form.rerank_model = p.rerank_model || ''
+  form.vision_model = p.vision_model || ''
+  form.asr_model = p.asr_model || ''
   form.capabilities = p.capabilities?.length ? [...p.capabilities] : ['chat']
   form.priority = p.priority
   form.is_public = p.scope === 'public'
@@ -1208,13 +1410,17 @@ const handleToggleEnable = async (p: AIProvider) => {
   await fetchAll()
 }
 
-const handleSetDefault = async (id: string, purpose: 'chat' | 'embedding' = 'chat') => {
+const handleSetDefault = async (id: string, purpose: DefaultPurpose = 'chat') => {
   const row = providers.value.find(p => p.id === id)
-  if (row && ((purpose === 'chat' && isChatDefault(row)) || (purpose === 'embedding' && isEmbedDefault(row)))) {
-    toast.add({
-      title: purpose === 'embedding' ? t('models.alreadyDefaultEmbed') : t('models.alreadyDefaultChat'),
-      color: 'neutral',
-    })
+  const already =
+    !!row &&
+    ((purpose === 'chat' && isChatDefault(row)) ||
+      (purpose === 'embedding' && isEmbedDefault(row)) ||
+      (purpose === 'rerank' && isRerankDefault(row)) ||
+      (purpose === 'vision' && isVisionDefault(row)) ||
+      (purpose === 'asr' && isAsrDefault(row)))
+  if (already) {
+    toast.add({ title: t('models.alreadyDefaultGeneric'), color: 'neutral' })
     return
   }
   settingDefaultId.value = id + ':' + purpose
@@ -1225,10 +1431,7 @@ const handleSetDefault = async (id: string, purpose: 'chat' | 'embedding' = 'cha
       toast.add({ title: res.error, color: 'error' })
       return
     }
-    const toastKey = personal
-      ? (purpose === 'embedding' ? 'models.myDefaultEmbedToast' : 'models.myDefaultToast')
-      : (purpose === 'embedding' ? 'models.defaultEmbedToast' : 'models.defaultToast')
-    toast.add({ title: t(toastKey), color: 'success' })
+    toast.add({ title: t(personal ? 'models.myDefaultGenericToast' : 'models.defaultGenericToast'), color: 'success' })
     await fetchAll()
   } finally {
     settingDefaultId.value = ''
@@ -1281,6 +1484,8 @@ const handleSubmit = async () => {
         default_model: form.default_model,
         embedding_model: form.embedding_model,
         rerank_model: form.rerank_model,
+        vision_model: form.vision_model,
+        asr_model: form.asr_model,
         capabilities: form.capabilities,
         extra_headers: extraHeaders,
         priority: form.priority,
@@ -1301,6 +1506,8 @@ const handleSubmit = async () => {
         default_model: form.default_model,
         embedding_model: form.embedding_model,
         rerank_model: form.rerank_model,
+        vision_model: form.vision_model,
+        asr_model: form.asr_model,
         capabilities: form.capabilities,
         extra_headers: extraHeaders,
         priority: form.priority,
@@ -1330,6 +1537,8 @@ const resetForm = () => {
   form.default_model = ''
   form.embedding_model = ''
   form.rerank_model = ''
+  form.vision_model = ''
+  form.asr_model = ''
   form.capabilities = ['chat']
   form.extra_headers_raw = ''
   form.priority = 10
@@ -1611,6 +1820,25 @@ onMounted(() => {
   border-top: 1px solid var(--cf-line);
 }
 
+.cap-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cap-group {
+  padding: 8px 10px;
+  border: 1px solid var(--cf-line);
+  border-radius: 8px;
+}
+
+.cap-group-title {
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+}
+
 .cap-row,
 .cap-checks {
   display: flex;
@@ -1630,21 +1858,68 @@ onMounted(() => {
   font-size: 13px;
 }
 
+.models-section {
+  margin-bottom: 22px;
+}
+
+.models-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.models-section-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--cf-ink, inherit);
+  line-height: 1.3;
+}
+
+.models-section-count {
+  margin-left: 8px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--cf-ink-soft);
+}
+
+.models-section-desc {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--cf-ink-soft);
+  line-height: 1.45;
+}
+
 .default-pickers {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 16px;
-  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 0;
   padding: 14px 16px;
   border-radius: 10px;
   border: 1px solid var(--cf-line);
   background: var(--cf-nav-surface, var(--cf-bg-elevated));
 }
 
-.default-picker {
+.default-group {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.default-group-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--cf-ink-soft);
+}
+
+.default-picker {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -1652,29 +1927,30 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 148px;
 }
 
 .default-picker-label {
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--cf-accent-ink, var(--cf-accent));
+  white-space: nowrap;
 }
 
 .default-picker-select {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
 }
 
 .default-picker-hint {
-  grid-column: 1 / -1;
   margin: 0;
   font-size: 0.8rem;
   color: var(--cf-ink-soft);
 }
 
 .tools-section {
-  margin-top: 28px;
+  margin-top: 8px;
 }
 
 :deep(.default-affordance--on) {
@@ -1683,8 +1959,11 @@ onMounted(() => {
 }
 
 @media (max-width: 720px) {
-  .default-pickers {
-    grid-template-columns: 1fr;
+  .default-picker {
+    flex-wrap: wrap;
+  }
+  .default-picker-head {
+    flex-basis: auto;
   }
 }
 

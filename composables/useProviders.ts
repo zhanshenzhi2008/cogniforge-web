@@ -12,6 +12,8 @@ export interface AIProvider {
   default_model: string
   embedding_model: string
   rerank_model: string
+  vision_model?: string
+  asr_model?: string
   capabilities: string[]
   extra_headers: Record<string, any> | null
   owner_user_id?: string
@@ -19,9 +21,15 @@ export interface AIProvider {
   can_write?: boolean
   is_preferred_chat?: boolean
   is_preferred_embedding?: boolean
+  is_preferred_rerank?: boolean
+  is_preferred_vision?: boolean
+  is_preferred_asr?: boolean
   is_enabled: boolean
   is_default: boolean
   is_default_embedding: boolean
+  is_default_rerank?: boolean
+  is_default_vision?: boolean
+  is_default_asr?: boolean
   priority: number
   status: 'active' | 'error' | 'testing'
   last_test_at: string | null
@@ -40,6 +48,8 @@ export interface CreateProviderInput {
   default_model?: string
   embedding_model?: string
   rerank_model?: string
+  vision_model?: string
+  asr_model?: string
   capabilities?: string[]
   extra_headers?: Record<string, any>
   is_enabled?: boolean
@@ -55,6 +65,8 @@ export interface UpdateProviderInput {
   default_model?: string
   embedding_model?: string
   rerank_model?: string
+  vision_model?: string
+  asr_model?: string
   capabilities?: string[]
   extra_headers?: Record<string, any>
   is_enabled?: boolean
@@ -81,6 +93,7 @@ export interface ProviderPreset {
   suggested_models?: Array<{ label: string; value: string }>
   suggested_embedding_models?: Array<{ label: string; value: string }>
   suggested_rerank_models?: Array<{ label: string; value: string }>
+  suggested_asr_models?: Array<{ label: string; value: string }>
   default_capabilities?: string[]
 }
 
@@ -95,6 +108,7 @@ export type ProviderMeta = {
   suggestedModels?: Array<{ label: string; value: string }>
   suggestedEmbeddingModels?: Array<{ label: string; value: string }>
   suggestedRerankModels?: Array<{ label: string; value: string }>
+  suggestedASRModels?: Array<{ label: string; value: string }>
 }
 
 /** API 失败时仅保留 custom，避免把模版当成系统已开通 */
@@ -144,6 +158,7 @@ export function presetToMeta(p: ProviderPreset): ProviderMeta {
     suggestedModels: p.suggested_models || [],
     suggestedEmbeddingModels: p.suggested_embedding_models || [],
     suggestedRerankModels: p.suggested_rerank_models || [],
+    suggestedASRModels: p.suggested_asr_models || [],
   }
 }
 
@@ -288,7 +303,7 @@ export const useProviders = () => {
 
   const setDefault = async (
     id: string,
-    purpose: 'chat' | 'embedding' = 'chat',
+    purpose: 'chat' | 'embedding' | 'rerank' | 'vision' | 'asr' = 'chat',
     opts?: { personal?: boolean },
   ): Promise<{ error?: string }> => {
     try {
