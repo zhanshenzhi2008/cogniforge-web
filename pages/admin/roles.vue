@@ -279,6 +279,7 @@ definePageMeta({
 const toast = useToast()
 const { t, d } = useLocale()
 const { showSecurityLevel } = useSecurityFeatures()
+const { get, post, put, del } = useApi()
 
 const loading = ref(false)
 const viewMode = ref<ViewMode>('card')
@@ -394,8 +395,13 @@ function validateRoleForm() {
 const fetchRoles = async () => {
   loading.value = true
   try {
-    const data = await $fetch('/api/v1/admin/roles')
-    roles.value = (data as any) || []
+    const res = await get<any[]>('/api/v1/roles')
+    if (res.error) {
+      toast.add({ title: t('roles.listFail'), color: 'error' })
+      roles.value = []
+      return
+    }
+    roles.value = res.data || []
     page.value = 1
   } catch {
     toast.add({ title: t('roles.listFail'), color: 'error' })
@@ -406,8 +412,13 @@ const fetchRoles = async () => {
 
 const fetchPermissions = async () => {
   try {
-    const data = await $fetch('/api/v1/permissions')
-    permissions.value = (data as any) || []
+    const res = await get<any[]>('/api/v1/permissions')
+    if (res.error) {
+      toast.add({ title: t('roles.permFail'), color: 'error' })
+      permissions.value = []
+      return
+    }
+    permissions.value = res.data || []
   } catch {
     toast.add({ title: t('roles.permFail'), color: 'error' })
   }
@@ -473,13 +484,16 @@ const handleRoleSubmit = async () => {
     }
 
     const url = isEditing.value
-      ? `/api/v1/admin/roles/${roleForm.id}`
-      : '/api/v1/admin/roles'
+      ? `/api/v1/roles/${roleForm.id}`
+      : '/api/v1/roles'
 
-    await $fetch(url, {
-      method: isEditing.value ? 'PUT' : 'POST',
-      body: payload,
-    })
+    const res = isEditing.value
+      ? await put(url, payload)
+      : await post(url, payload)
+    if (res.error) {
+      toast.add({ title: res.error, color: 'error' })
+      return
+    }
 
     toast.add({ title: isEditing.value ? t('roles.updated') : t('roles.created'), color: 'success' })
     closeRoleModal()
@@ -501,9 +515,11 @@ const askDelete = (roleId: string) => {
 const handleDeleteConfirm = async () => {
   deletingLoading.value = true
   try {
-    await $fetch(`/api/v1/admin/roles/${selectedRoleId.value}`, {
-      method: 'DELETE',
-    })
+    const res = await del(`/api/v1/roles/${selectedRoleId.value}`)
+    if (res.error) {
+      toast.add({ title: res.error || t('common.deleteFail'), color: 'error' })
+      return
+    }
     toast.add({ title: t('roles.deleted'), color: 'success' })
     showDeleteModal.value = false
     await fetchRoles()

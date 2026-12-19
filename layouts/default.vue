@@ -59,7 +59,6 @@
             />
             <span class="cf-user-meta">
               <span class="cf-user-name">{{ displayName }}</span>
-              <span v-if="userEmail" class="cf-user-email">{{ userEmail }}</span>
             </span>
             <UIcon name="i-lucide-chevron-down" class="cf-user-chevron size-3.5" />
           </button>
@@ -271,6 +270,13 @@ const chromeMenuItems = computed<DropdownMenuItem[][]>(() => [
 
 const userMenuItems = computed<DropdownMenuItem[][]>(() => {
   const isAdmin = user.value?.role === 'admin'
+  const identity: DropdownMenuItem[] = [
+    {
+      label: displayName.value,
+      description: userEmail.value || undefined,
+      disabled: true,
+    },
+  ]
   const primary: DropdownMenuItem[] = [
     {
       label: t('nav.settings'),
@@ -328,7 +334,7 @@ const userMenuItems = computed<DropdownMenuItem[][]>(() => {
     },
   ]
 
-  return isAdmin ? [primary, admin, logout] : [primary, logout]
+  return isAdmin ? [identity, primary, admin, logout] : [identity, primary, logout]
 })
 </script>
 
@@ -362,9 +368,22 @@ const userMenuItems = computed<DropdownMenuItem[][]>(() => {
   min-width: 0;
 }
 
+.cf-header :deep([data-slot='container']) {
+  max-width: none !important;
+  width: 100%;
+}
+
 .cf-header :deep([data-slot='right']) {
   flex: 0 0 auto;
-  gap: 0.35rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.cf-header :deep(.cf-icon-btn) {
+  height: 2rem;
+  min-width: 2rem;
+  justify-content: center;
 }
 
 .cf-nav {
@@ -418,8 +437,9 @@ button.cf-nav__link {
 .cf-user-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.2rem 0.45rem 0.2rem 0.2rem;
+  gap: 0.4rem;
+  height: 2rem;
+  padding: 0 0.4rem 0 0.15rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -436,30 +456,21 @@ button.cf-nav__link {
 .cf-user-avatar {
   --ui-avatar-bg: color-mix(in oklab, var(--cf-accent) 18%, transparent);
   --ui-avatar-color: var(--cf-accent-ink);
+  width: 1.65rem;
+  height: 1.65rem;
 }
 
 .cf-user-meta {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   min-width: 0;
-  max-width: 11rem;
+  max-width: 7.5rem;
   line-height: 1.15;
 }
 
 .cf-user-name {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cf-user-email {
-  font-size: 0.6875rem;
-  font-weight: 450;
-  color: var(--cf-ink-soft);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -468,7 +479,6 @@ button.cf-nav__link {
 
 .cf-user-chevron {
   color: var(--cf-ink-soft);
-  margin-right: 0.15rem;
 }
 
 .app-shell__main {
@@ -561,7 +571,7 @@ button.cf-nav__link {
 }
 
 .app-shell[data-nav-style='editorial'] .cf-header :deep([data-slot='container']) {
-  max-width: var(--cf-content-max);
+  max-width: none !important;
   width: 100%;
   padding-inline: var(--cf-page-pad);
   gap: 1.25rem;
@@ -614,7 +624,7 @@ button.cf-nav__link {
 }
 
 .app-shell[data-nav-style='island'] .cf-header :deep([data-slot='container']) {
-  max-width: var(--cf-content-max);
+  max-width: none !important;
   width: calc(100% - 1.5rem);
   height: 2.85rem;
   padding-inline: var(--cf-page-pad);
