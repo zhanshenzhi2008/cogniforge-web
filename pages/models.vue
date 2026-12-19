@@ -22,24 +22,26 @@
         </div>
       </div>
       <div class="default-pickers">
-        <div v-for="group in defaultGroups" :key="group.key" class="default-group">
-          <div class="default-group-title">{{ group.title }}</div>
-          <div v-for="slot in group.slots" :key="slot.purpose" class="default-picker">
-            <div class="default-picker-head">
-              <span class="default-picker-label">{{ slot.label }}</span>
-              <UBadge size="sm" variant="subtle" color="warning">
-                {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
-              </UBadge>
+        <div class="default-groups">
+          <div v-for="group in defaultGroups" :key="group.key" class="default-group">
+            <div class="default-group-title">{{ group.title }}</div>
+            <div v-for="slot in group.slots" :key="slot.purpose" class="default-picker">
+              <div class="default-picker-head">
+                <span class="default-picker-label">{{ slot.label }}</span>
+                <UBadge size="sm" variant="subtle" color="warning">
+                  {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
+                </UBadge>
+              </div>
+              <USelect
+                class="default-picker-select"
+                :model-value="slot.selectedId || undefined"
+                :items="slot.items"
+                value-key="value"
+                :placeholder="slot.items.length ? t('models.defaultUnset') : slot.emptyHint"
+                :disabled="!slot.items.length"
+                @update:model-value="(id: string | undefined) => onPickDefault(slot.purpose, id)"
+              />
             </div>
-            <USelect
-              class="default-picker-select"
-              :model-value="slot.selectedId || undefined"
-              :items="slot.items"
-              value-key="value"
-              :placeholder="slot.items.length ? t('models.defaultUnset') : slot.emptyHint"
-              :disabled="!slot.items.length"
-              @update:model-value="(id: string | undefined) => onPickDefault(slot.purpose, id)"
-            />
           </div>
         </div>
         <p class="default-picker-hint">{{ t('models.defaultPickerHint') }}</p>
@@ -137,7 +139,7 @@
             <CfButton
               v-if="hasCap(p, 'chat')"
               tone="icon"
-              icon="i-lucide-star"
+              icon="i-lucide-messages-square"
               :class="{ 'default-affordance--on': isChatDefault(p) }"
               :tip="defaultChatTip(p)"
               :loading="settingDefaultId === p.id + ':chat'"
@@ -152,7 +154,7 @@
               :loading="settingDefaultId === p.id + ':embedding'"
               @click="handleSetDefault(p.id, 'embedding')"
             />
-            <CfButton tone="icon" icon="i-lucide-refresh-cw" :tip="t('models.test')" @click="handleTest(p.id)" />
+            <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
             <CfButton
               v-if="canWrite(p)"
               tone="icon-accent"
@@ -243,7 +245,7 @@
                   <CfButton
                     v-if="hasCap(p, 'chat')"
                     tone="icon"
-                    icon="i-lucide-star"
+                    icon="i-lucide-messages-square"
                     :class="{ 'default-affordance--on': isChatDefault(p) }"
                     :tip="defaultChatTip(p)"
                     :loading="settingDefaultId === p.id + ':chat'"
@@ -258,7 +260,7 @@
                     :loading="settingDefaultId === p.id + ':embedding'"
                     @click="handleSetDefault(p.id, 'embedding')"
                   />
-                  <CfButton tone="icon" icon="i-lucide-refresh-cw" :tip="t('models.test')" @click="handleTest(p.id)" />
+                  <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
                   <CfButton
                     v-if="canWrite(p)"
                     tone="icon-accent"
@@ -337,7 +339,7 @@
               @update:model-value="handleToggleEnable(p)"
             />
             <div class="action-btns">
-              <CfButton tone="icon" icon="i-lucide-refresh-cw" :tip="t('models.test')" @click="handleTest(p.id)" />
+              <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
               <CfButton
                 v-if="canWrite(p)"
                 tone="icon-accent"
@@ -405,7 +407,7 @@
                 </td>
                 <td @dblclick.stop>
                   <div class="action-btns">
-                    <CfButton tone="icon" icon="i-lucide-refresh-cw" :tip="t('models.test')" @click="handleTest(p.id)" />
+                    <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
                     <CfButton
                       v-if="canWrite(p)"
                       tone="icon-accent"
@@ -793,7 +795,7 @@
             <div class="modal-actions__right">
               <CfButton
                 tone="secondary"
-                icon="i-lucide-refresh-cw"
+                icon="i-lucide-plug-zap"
                 @click="viewingProvider && handleTest(viewingProvider.id)"
               >
                 {{ t('models.test') }}
@@ -861,7 +863,7 @@
       <template #footer>
         <div class="modal-actions">
           <div class="modal-actions__right">
-            <CfButton tone="primary" icon="i-lucide-refresh-cw" @click="reTest">{{ t('models.retest') }}</CfButton>
+            <CfButton tone="primary" icon="i-lucide-plug-zap" @click="reTest">{{ t('models.retest') }}</CfButton>
           </div>
         </div>
       </template>
@@ -1896,18 +1898,26 @@ onMounted(() => {
 .default-pickers {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
   margin-bottom: 0;
-  padding: 14px 16px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--cf-line);
   background: var(--cf-nav-surface, var(--cf-bg-elevated));
 }
 
+.default-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
+  align-items: start;
+}
+
 .default-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .default-group-title {
@@ -1917,18 +1927,18 @@ onMounted(() => {
 }
 
 .default-picker {
-  display: flex;
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: 10.25rem minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
 .default-picker-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex: 0 0 148px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .default-picker-label {
@@ -1940,8 +1950,13 @@ onMounted(() => {
 }
 
 .default-picker-select {
-  flex: 1;
+  width: 100%;
   min-width: 0;
+}
+
+.default-picker :deep(.default-picker-select),
+.default-picker :deep(button.default-picker-select) {
+  width: 100%;
 }
 
 .default-picker-hint {
@@ -1959,12 +1974,18 @@ onMounted(() => {
   background: color-mix(in oklab, #ca8a04 14%, transparent);
 }
 
-@media (max-width: 720px) {
-  .default-picker {
-    flex-wrap: wrap;
+@media (max-width: 1100px) {
+  .default-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .default-picker-head {
-    flex-basis: auto;
+}
+
+@media (max-width: 720px) {
+  .default-groups {
+    grid-template-columns: 1fr;
+  }
+  .default-picker {
+    grid-template-columns: 10.25rem minmax(0, 1fr);
   }
 }
 
