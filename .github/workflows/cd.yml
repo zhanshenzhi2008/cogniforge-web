@@ -112,17 +112,33 @@ jobs:
           ssh-keygen -l -f ~/.ssh/deploy_key | awk '{print "fingerprint: " $2 " (" $1 ")"}'
 
       - name: Deploy to remote server via SSH
+        id: deploy
+        continue-on-error: true
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
+          timeout: 60s
+          command_timeout: 15m
           script: |
             set -e
             echo "=== SSH OK $(whoami)@$(hostname) ==="
 
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.IMAGE_REGISTRY }} -u "${{ github.actor }}" --password-stdin
+            login_ok=0
+            for i in 1 2 3 4 5; do
+              if echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.IMAGE_REGISTRY }} -u "${{ github.actor }}" --password-stdin; then
+                login_ok=1
+                break
+              fi
+              echo "GHCR login failed, retry $i/5"
+              sleep 8
+            done
+            if [ "$login_ok" != "1" ]; then
+              echo "ERROR: docker login ghcr.io failed"
+              exit 1
+            fi
 
             # ── 网络：compose 用 driver+name 强制同名，不用 external；不必在此 create ──
 
@@ -138,10 +154,81 @@ jobs:
 
             # ── 服务器只拉镜像，不跑 git ────────────────────────────
             cd ${{ env.DEPLOY_PATH }}
-            docker compose -f ${{ env.COMPOSE_FILE }} pull ${{ env.COMPOSE_SERVICES }}
+            pull_ok=0
+            for i in 1 2 3 4 5; do
+              if docker compose -f ${{ env.COMPOSE_FILE }} pull ${{ env.COMPOSE_SERVICES }}; then
+                pull_ok=1
+                break
+              fi
+              echo "compose pull failed, retry $i/5"
+              sleep 8
+            done
+            if [ "$pull_ok" != "1" ]; then
+              echo "ERROR: docker compose pull failed"
+              exit 1
+            fi
             docker compose -f ${{ env.COMPOSE_FILE }} up -d --no-deps ${{ env.COMPOSE_SERVICES }}
             # 不在此处 prune：与其它仓并行 pull 会撞 containerd lease（digest/lease not found）
 
+            sleep 15
+            docker compose -f ${{ env.COMPOSE_FILE }} ps ${{ env.COMPOSE_SERVICES }}
+
+      - name: Wait before SSH retry
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 15
+
+      - name: Retry deploy if SSH flaked
+        if: steps.deploy.outcome == 'failure'
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
+          timeout: 60s
+          command_timeout: 15m
+          script: |
+            set -e
+            echo "=== SSH OK $(whoami)@$(hostname) ==="
+
+            login_ok=0
+            for i in 1 2 3 4 5; do
+              if echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.IMAGE_REGISTRY }} -u "${{ github.actor }}" --password-stdin; then
+                login_ok=1
+                break
+              fi
+              echo "GHCR login failed, retry $i/5"
+              sleep 8
+            done
+            if [ "$login_ok" != "1" ]; then
+              echo "ERROR: docker login ghcr.io failed"
+              exit 1
+            fi
+
+            if [ ! -d "${{ env.DEPLOY_PATH }}" ]; then
+              echo "ERROR: 部署目录 ${{ env.DEPLOY_PATH }} 不存在，请先 git clone 该仓到此目录"
+              exit 1
+            fi
+            if [ ! -f "${{ env.DEPLOY_PATH }}/${{ env.COMPOSE_FILE }}" ]; then
+              echo "ERROR: ${{ env.DEPLOY_PATH }}/${{ env.COMPOSE_FILE }} 不存在"
+              exit 1
+            fi
+
+            cd ${{ env.DEPLOY_PATH }}
+            pull_ok=0
+            for i in 1 2 3 4 5; do
+              if docker compose -f ${{ env.COMPOSE_FILE }} pull ${{ env.COMPOSE_SERVICES }}; then
+                pull_ok=1
+                break
+              fi
+              echo "compose pull failed, retry $i/5"
+              sleep 8
+            done
+            if [ "$pull_ok" != "1" ]; then
+              echo "ERROR: docker compose pull failed"
+              exit 1
+            fi
+            docker compose -f ${{ env.COMPOSE_FILE }} up -d --no-deps ${{ env.COMPOSE_SERVICES }}
             sleep 15
             docker compose -f ${{ env.COMPOSE_FILE }} ps ${{ env.COMPOSE_SERVICES }}
 
