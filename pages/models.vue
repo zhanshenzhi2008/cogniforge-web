@@ -633,6 +633,7 @@
               :placeholder="t('models.baseDefault', { url: form.provider ? getProviderMeta(form.provider)?.defaultBaseURL : '' })"
               @update:model-value="onBaseUrlInput"
             />
+            <p class="field__hint">{{ t('models.baseUrlHint') }}</p>
           </div>
 
           <div class="field">
@@ -641,133 +642,123 @@
               <div class="cap-group">
                 <div class="cap-group-title">{{ t('models.capGroupChat') }}</div>
                 <div class="cap-checks">
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="chat" :disabled="isFirecrawlForm"> {{ t('models.capChat') }}</label>
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="vision" :disabled="isFirecrawlForm"> {{ t('models.capVision') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="chat" :disabled="toolForm"> {{ t('models.capChat') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="vision" :disabled="toolForm"> {{ t('models.capVision') }}</label>
                 </div>
               </div>
               <div class="cap-group">
                 <div class="cap-group-title">{{ t('models.capGroupRetrieve') }}</div>
                 <div class="cap-checks">
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="embedding" :disabled="isFirecrawlForm"> {{ t('models.capEmbed') }}</label>
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="rerank" :disabled="isFirecrawlForm"> {{ t('models.capRerank') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="embedding" :disabled="toolForm"> {{ t('models.capEmbed') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="rerank" :disabled="toolForm"> {{ t('models.capRerank') }}</label>
                 </div>
               </div>
               <div class="cap-group">
                 <div class="cap-group-title">{{ t('models.capGroupSpeech') }}</div>
                 <div class="cap-checks">
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="asr" :disabled="isFirecrawlForm"> {{ t('models.capAsr') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="asr" :disabled="toolForm"> {{ t('models.capAsr') }}</label>
                 </div>
               </div>
-              <div class="cap-group">
+              <div v-if="toolForm" class="cap-group">
                 <div class="cap-group-title">{{ t('models.capGroupTools') }}</div>
                 <div class="cap-checks">
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="web_fetch"> {{ t('models.capWebFetch') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="web_fetch" disabled> {{ t('models.capWebFetch') }}</label>
                 </div>
               </div>
             </div>
             <p class="field__hint">{{ capabilitiesHintText }}</p>
           </div>
 
+          <div v-if="endpointRows.length" class="field">
+            <label class="field__label">{{ t('models.endpointsTitle') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+            <ul class="endpoint-list">
+              <li v-for="row in endpointRows" :key="row.key">
+                <span class="endpoint-cap">{{ row.label }}</span>
+                <code>{{ row.method }} {{ row.url }}</code>
+              </li>
+            </ul>
+          </div>
+
           <div v-if="form.capabilities.includes('chat')" class="field">
             <label class="field__label">{{ t('models.defaultModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
-            <UInput
+            <CfCatalogModelSelect
               v-model="form.default_model"
-              class="w-full"
-              :placeholder="t('models.modelPh')"
+              :items="catalogSelectItems('chat')"
+              :doc-url="catalogDocUrl('chat')"
+              :pick-ph="t('models.catalogPickPh')"
+              :empty-ph="t('models.catalogEmptyPh')"
+              :add-ph="t('models.catalogAddPh')"
+              :add-label="t('models.catalogAdd')"
+              :hint="t('models.catalogHint')"
+              :link-label="t('models.catalogLink')"
+              @add="(id: string) => addCatalogModel('chat', id)"
             />
-            <div v-if="suggestedModelItems.length" class="suggest-chips">
-              <span class="suggest-chips-label">{{ t('models.suggestModels') }}</span>
-              <button
-                v-for="m in suggestedModelItems"
-                :key="m.value"
-                type="button"
-                class="suggest-chip"
-                :class="{ active: form.default_model === m.value }"
-                @click="form.default_model = m.value"
-              >
-                {{ m.label }}
-              </button>
-            </div>
             <p v-if="form.provider === 'deepseek'" class="field__hint">{{ t('models.deepseekHint') }}</p>
             <p v-else-if="form.provider === 'zhipu'" class="field__hint">{{ t('models.zhipuHint') }}</p>
           </div>
 
           <div v-if="form.capabilities.includes('embedding')" class="field">
             <label class="field__label">{{ t('models.embeddingModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
-            <UInput
+            <CfCatalogModelSelect
               v-model="form.embedding_model"
-              class="w-full"
-              :placeholder="t('models.embedModelPh')"
+              :items="catalogSelectItems('embedding')"
+              :doc-url="catalogDocUrl('embedding')"
+              :pick-ph="t('models.catalogPickPh')"
+              :empty-ph="t('models.catalogEmptyPh')"
+              :add-ph="t('models.catalogAddPh')"
+              :add-label="t('models.catalogAdd')"
+              :hint="t('models.catalogHint')"
+              :link-label="t('models.catalogLink')"
+              @add="(id: string) => addCatalogModel('embedding', id)"
             />
-            <div v-if="suggestedEmbeddingItems.length" class="suggest-chips">
-              <span class="suggest-chips-label">{{ t('models.suggestModels') }}</span>
-              <button
-                v-for="m in suggestedEmbeddingItems"
-                :key="m.value"
-                type="button"
-                class="suggest-chip"
-                :class="{ active: form.embedding_model === m.value }"
-                @click="form.embedding_model = m.value"
-              >
-                {{ m.label }}
-              </button>
-            </div>
           </div>
 
           <div v-if="form.capabilities.includes('rerank')" class="field">
             <label class="field__label">{{ t('models.rerankModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
-            <UInput
+            <CfCatalogModelSelect
               v-model="form.rerank_model"
-              class="w-full"
-              :placeholder="t('models.rerankModelPh')"
+              :items="catalogSelectItems('rerank')"
+              :doc-url="catalogDocUrl('rerank')"
+              :pick-ph="t('models.catalogPickPh')"
+              :empty-ph="t('models.catalogEmptyPh')"
+              :add-ph="t('models.catalogAddPh')"
+              :add-label="t('models.catalogAdd')"
+              :hint="t('models.rerankModelHint')"
+              :link-label="t('models.catalogLink')"
+              @add="(id: string) => addCatalogModel('rerank', id)"
             />
-            <div v-if="suggestedRerankItems.length" class="suggest-chips">
-              <span class="suggest-chips-label">{{ t('models.suggestModels') }}</span>
-              <button
-                v-for="m in suggestedRerankItems"
-                :key="m.value"
-                type="button"
-                class="suggest-chip"
-                :class="{ active: form.rerank_model === m.value }"
-                @click="form.rerank_model = m.value"
-              >
-                {{ m.label }}
-              </button>
-            </div>
-            <p class="field__hint">{{ t('models.rerankModelHint') }}</p>
           </div>
 
           <div v-if="form.capabilities.includes('vision')" class="field">
             <label class="field__label">{{ t('models.visionModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
-            <UInput
+            <CfCatalogModelSelect
               v-model="form.vision_model"
-              class="w-full"
-              :placeholder="t('models.visionModelPh')"
+              :items="catalogSelectItems('vision')"
+              :doc-url="catalogDocUrl('vision')"
+              :pick-ph="t('models.catalogPickPh')"
+              :empty-ph="t('models.catalogEmptyPh')"
+              :add-ph="t('models.catalogAddPh')"
+              :add-label="t('models.catalogAdd')"
+              :hint="t('models.visionModelHint')"
+              :link-label="t('models.catalogLink')"
+              @add="(id: string) => addCatalogModel('vision', id)"
             />
-            <p class="field__hint">{{ t('models.visionModelHint') }}</p>
           </div>
 
           <div v-if="form.capabilities.includes('asr')" class="field">
             <label class="field__label">{{ t('models.asrModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
-            <UInput
+            <CfCatalogModelSelect
               v-model="form.asr_model"
-              class="w-full"
-              :placeholder="t('models.asrModelPh')"
+              :items="catalogSelectItems('asr')"
+              :doc-url="catalogDocUrl('asr')"
+              :pick-ph="t('models.catalogPickPh')"
+              :empty-ph="t('models.catalogEmptyPh')"
+              :add-ph="t('models.catalogAddPh')"
+              :add-label="t('models.catalogAdd')"
+              :hint="t('models.asrModelHint')"
+              :link-label="t('models.catalogLink')"
+              @add="(id: string) => addCatalogModel('asr', id)"
             />
-            <div v-if="suggestedASRItems.length" class="suggest-chips">
-              <span class="suggest-chips-label">{{ t('models.suggestModels') }}</span>
-              <button
-                v-for="m in suggestedASRItems"
-                :key="m.value"
-                type="button"
-                class="suggest-chip"
-                :class="{ active: form.asr_model === m.value }"
-                @click="form.asr_model = m.value"
-              >
-                {{ m.label }}
-              </button>
-            </div>
-            <p class="field__hint">{{ t('models.asrModelHint') }}</p>
           </div>
 
           <div v-if="form.provider === 'openrouter'" class="field">
@@ -901,7 +892,6 @@ import {
   matchProviderByBaseURL,
   providerLabel,
   getProviderMetaMap,
-  isWebFetchProvider,
   isWebFetchOnlyProvider,
   type AIProvider,
   type ProviderPreset,
@@ -909,7 +899,9 @@ import {
   type CreateProviderInput,
   type UpdateProviderInput,
   type TestResult,
+  type CatalogModelItem,
 } from '@/composables/useProviders'
+import { openAIPath, readerFetchURL } from '@/utils/openaiUrl'
 import type { ViewMode } from '@/components/CfViewModeToggle.vue'
 
 definePageMeta({ layout: 'default' })
@@ -917,7 +909,8 @@ definePageMeta({ layout: 'default' })
 const toast = useToast()
 const { t, d } = useLocale()
 const { user } = useAuth()
-const { list, listPresets, create, update, remove, setDefault, test } = useProviders()
+const { list, listPresets, create, update, remove, setDefault, test, listCatalog, addCatalog } = useProviders()
+const catalogRows = ref<CatalogModelItem[]>([])
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -929,7 +922,7 @@ const isAdmin = computed(() => user.value?.role === 'admin')
 /** 添加模型时不展示 Firecrawl；工具表单只留抓取厂商。 */
 const formPresetList = computed(() => {
   if (toolForm.value) {
-    return presetList.value.filter(p => p.id === 'firecrawl' || p.id === form.provider)
+    return presetList.value.filter(p => p.id === 'firecrawl' || p.id === 'jina' || p.id === form.provider)
   }
   return presetList.value.filter(p => p.id !== 'firecrawl' || form.provider === 'firecrawl')
 })
@@ -1275,28 +1268,70 @@ const urlVendor = computed(() => matchProviderByBaseURL(form.base_url))
 const urlVendorLabel = computed(() => providerLabel(urlVendor.value))
 const vendorMismatch = computed(() => !!urlVendor.value && !!form.provider && urlVendor.value !== form.provider)
 
-function fillSuggestionsIfEmpty(key: string) {
-  const meta = getProviderMeta(key)
-  if (!form.default_model && meta?.suggestedModels?.length) {
-    form.default_model = meta.suggestedModels[0].value
-  }
-  if (!form.embedding_model && meta?.suggestedEmbeddingModels?.length) {
-    form.embedding_model = meta.suggestedEmbeddingModels[0].value
-  }
-  if (!form.rerank_model && meta?.suggestedRerankModels?.length) {
-    form.rerank_model = meta.suggestedRerankModels[0].value
-  }
-  if (!form.asr_model && meta?.suggestedASRModels?.length) {
-    form.asr_model = meta.suggestedASRModels[0].value
-  }
+function fillSuggestionsIfEmpty(_key: string) {
+  // 模型名单改由数据库维护，选厂商时不再预填模型名。
 }
 
-const isFirecrawlForm = computed(() => isWebFetchOnlyProvider(form.provider))
-
 const capabilitiesHintText = computed(() => {
-  if (isFirecrawlForm.value) return t('models.capabilitiesWebFetchHint')
+  if (toolForm.value) return t('models.capabilitiesWebFetchHint')
   if (form.provider === 'jina') return t('models.capabilitiesJinaHint')
   return t('models.capabilitiesHint')
+})
+
+function catalogSelectItems(capability: string) {
+  return catalogRows.value
+    .filter(r => r.capability === capability)
+    .map(r => ({ label: r.label || r.model_id, value: r.model_id }))
+}
+
+function catalogDocUrl(capability: string) {
+  const meta = getProviderMeta(form.provider)
+  return meta?.catalogUrls?.[capability] || meta?.docURL || ''
+}
+
+async function refreshCatalog() {
+  if (!form.provider) {
+    catalogRows.value = []
+    return
+  }
+  const res = await listCatalog(form.provider)
+  catalogRows.value = res.data || []
+}
+
+async function addCatalogModel(capability: string, modelId: string) {
+  if (!form.provider || !modelId.trim()) return
+  const res = await addCatalog({ vendor: form.provider, capability, model_id: modelId.trim() })
+  if (res.error) {
+    toast.add({ title: res.error || t('models.catalogAddFail'), color: 'error' })
+    return
+  }
+  await refreshCatalog()
+}
+
+const endpointRows = computed(() => {
+  const base = form.base_url
+  const rows: Array<{ key: string; label: string; method: string; url: string }> = []
+  if (form.capabilities.includes('chat') || form.capabilities.includes('vision')) {
+    rows.push({ key: 'chat', label: t('models.capChat'), method: 'POST', url: openAIPath(base, 'chat/completions') })
+  }
+  if (form.capabilities.includes('embedding')) {
+    rows.push({ key: 'embedding', label: t('models.capEmbed'), method: 'POST', url: openAIPath(base, 'embeddings') })
+  }
+  if (form.capabilities.includes('rerank')) {
+    rows.push({ key: 'rerank', label: t('models.capRerank'), method: 'POST', url: openAIPath(base, 'rerank') })
+  }
+  if (form.capabilities.includes('asr')) {
+    rows.push({ key: 'asr', label: t('models.capAsr'), method: 'POST', url: openAIPath(base, 'audio/transcriptions') })
+  }
+  if (toolForm.value && form.capabilities.includes('web_fetch')) {
+    if (form.provider === 'jina') {
+      rows.push({ key: 'web_fetch', label: t('models.capWebFetch'), method: 'GET', url: readerFetchURL(base) })
+    } else {
+      const root = (base || '').replace(/\/+$/, '') || 'https://api.firecrawl.dev'
+      rows.push({ key: 'web_fetch', label: t('models.capWebFetch'), method: 'POST', url: `${root}/v1/scrape` })
+    }
+  }
+  return rows
 })
 
 /** 点厂商模版：预填地址和推荐模型（不等于已开通）。地址、模型名之后仍可改。 */
@@ -1311,58 +1346,27 @@ function selectProvider(key: string) {
   if (meta?.defaultBaseURL) {
     form.base_url = meta.defaultBaseURL
   }
-  if (isWebFetchOnlyProvider(key)) {
+  if (toolForm.value || isWebFetchOnlyProvider(key)) {
     form.capabilities = ['web_fetch']
     form.default_model = ''
     form.embedding_model = ''
     form.rerank_model = ''
-  } else if (isWebFetchProvider(key) && dialogMode.value === 'create') {
-    // Jina：api.jina.ai → 向量+Rerank；r.jina.ai → 网页抓取
-    const url = (form.base_url || '').toLowerCase()
-    if (url.includes('r.jina.ai') && !url.includes('api.jina.ai')) {
-      form.capabilities = ['web_fetch']
-      form.default_model = ''
-      form.embedding_model = ''
-      form.rerank_model = ''
-    } else {
-      // 默认 api.jina.ai/v1：Embeddings + Reranker（同一 Key）
-      form.capabilities = ['embedding', 'rerank']
-      form.default_model = ''
-      if (meta?.suggestedEmbeddingModels?.length) {
-        form.embedding_model = meta.suggestedEmbeddingModels[0].value
-      }
-      if (meta?.suggestedRerankModels?.length) {
-        form.rerank_model = meta.suggestedRerankModels[0].value
-      }
-    }
+    if (key === 'jina') form.base_url = 'https://r.jina.ai'
+  } else if (key === 'jina' && dialogMode.value === 'create') {
+    form.capabilities = ['embedding', 'rerank']
+    form.default_model = ''
+    form.embedding_model = ''
+    form.rerank_model = ''
   } else if (dialogMode.value === 'create') {
-    const caps = presetList.value.find(p => p.id === key)?.default_capabilities
-    if (caps?.length) {
+    const caps = (presetList.value.find(p => p.id === key)?.default_capabilities || []).filter(c => c !== 'web_fetch')
+    if (caps.length) {
       form.capabilities = [...caps]
     } else if (form.capabilities.includes('web_fetch') && form.capabilities.length === 1) {
       form.capabilities = ['chat']
     }
   }
-  const suggested = meta?.suggestedModels
-  if (suggested?.length && (!form.default_model || dialogMode.value === 'create')) {
-    form.default_model = suggested[0].value
-  }
-  const emb = meta?.suggestedEmbeddingModels
-  if (emb?.length && (!form.embedding_model || dialogMode.value === 'create')) {
-    form.embedding_model = emb[0].value
-  }
-  const rr = meta?.suggestedRerankModels
-  if (rr?.length && form.capabilities.includes('rerank') && (!form.rerank_model || dialogMode.value === 'create')) {
-    form.rerank_model = rr[0].value
-  }
-  const asr = meta?.suggestedASRModels
-  if (asr?.length && form.capabilities.includes('asr') && (!form.asr_model || dialogMode.value === 'create')) {
-    form.asr_model = asr[0].value
-  }
-  if (form.capabilities.includes('vision') && !form.vision_model && form.default_model) {
-    form.vision_model = form.default_model
-  }
   errors.provider = ''
+  void refreshCatalog()
 }
 
 /** 还没选厂商时，按地址自动对上（例如贴了智谱地址就选智谱）。已选手动点选优先。 */
@@ -1385,11 +1389,6 @@ function adoptUrlVendor() {
   errors.provider = ''
 }
 
-const suggestedModelItems = computed(() => getProviderMeta(form.provider)?.suggestedModels || [])
-const suggestedEmbeddingItems = computed(() => getProviderMeta(form.provider)?.suggestedEmbeddingModels || [])
-const suggestedRerankItems = computed(() => getProviderMeta(form.provider)?.suggestedRerankModels || [])
-const suggestedASRItems = computed(() => getProviderMeta(form.provider)?.suggestedASRModels || [])
-
 function validate() {
   errors.provider = form.provider ? '' : t('models.needType')
   if (form.provider && form.provider !== 'custom') {
@@ -1407,6 +1406,17 @@ function validate() {
   } else {
     errors.api_key = ''
   }
+  if (!toolForm.value) {
+    const missing =
+      (form.capabilities.includes('chat') && !form.default_model.trim()) ||
+      (form.capabilities.includes('embedding') && !form.embedding_model.trim()) ||
+      (form.capabilities.includes('rerank') && !form.rerank_model.trim()) ||
+      (form.capabilities.includes('asr') && !form.asr_model.trim())
+    if (missing) {
+      toast.add({ title: t('models.needModelName'), color: 'error' })
+      return false
+    }
+  }
   return !errors.provider && !errors.name && !errors.api_key
 }
 
@@ -1421,6 +1431,10 @@ function fillFormFromProvider(p: AIProvider) {
   form.vision_model = p.vision_model || ''
   form.asr_model = p.asr_model || ''
   form.capabilities = p.capabilities?.length ? [...p.capabilities] : ['chat']
+  if (!toolForm.value) {
+    form.capabilities = form.capabilities.filter(c => c !== 'web_fetch')
+    if (!form.capabilities.length) form.capabilities = ['chat']
+  }
   form.priority = clampPriority(p.priority)
   form.is_public = p.scope === 'public'
   if (p.extra_headers) {
@@ -1435,6 +1449,7 @@ function fillFormFromProvider(p: AIProvider) {
   errors.provider = ''
   errors.name = ''
   errors.api_key = ''
+  void refreshCatalog()
 }
 
 const handleCreate = () => {
@@ -1449,8 +1464,7 @@ const handleCreate = () => {
 const handleCreateTool = () => {
   handleCreate()
   toolForm.value = true
-  selectProvider('firecrawl')
-  if (!form.name.trim()) form.name = providerLabel('firecrawl') || 'Firecrawl'
+  form.capabilities = ['web_fetch']
 }
 
 const handleView = (p: AIProvider) => {
@@ -1593,7 +1607,7 @@ const handleSubmit = async () => {
         rerank_model: form.rerank_model,
         vision_model: form.vision_model,
         asr_model: form.asr_model,
-        capabilities: form.capabilities,
+        capabilities: toolForm.value ? ['web_fetch'] : form.capabilities.filter(c => c !== 'web_fetch'),
         extra_headers: extraHeaders,
         priority: form.priority,
       }
@@ -1615,7 +1629,7 @@ const handleSubmit = async () => {
         rerank_model: form.rerank_model,
         vision_model: form.vision_model,
         asr_model: form.asr_model,
-        capabilities: form.capabilities,
+        capabilities: toolForm.value ? ['web_fetch'] : form.capabilities.filter(c => c !== 'web_fetch'),
         extra_headers: extraHeaders,
         priority: form.priority,
         scope,
@@ -1653,6 +1667,7 @@ const resetForm = () => {
   errors.provider = ''
   errors.name = ''
   errors.api_key = ''
+  catalogRows.value = []
 }
 
 const fetchAll = async () => {
@@ -2369,6 +2384,30 @@ onMounted(() => {
 .suggest-chip.active {
   border-color: var(--cf-accent);
   background: color-mix(in srgb, var(--cf-accent) 12%, transparent);
+}
+
+.endpoint-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.endpoint-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+.endpoint-cap {
+  min-width: 4.5em;
+  color: var(--cf-ink-soft);
+  font-size: 12px;
+}
+.endpoint-list code {
+  font-size: 12px;
+  word-break: break-all;
 }
 
 .form-grid {

@@ -80,6 +80,14 @@ export interface TestResult {
   latency_ms: number
 }
 
+export interface CatalogModelItem {
+  id: string
+  vendor: string
+  capability: string
+  model_id: string
+  label: string
+}
+
 /** 厂商填表模版（来自 GET /api/v1/provider-presets；不等于已配置的 ai_providers） */
 export interface ProviderPreset {
   id: string
@@ -95,6 +103,7 @@ export interface ProviderPreset {
   suggested_rerank_models?: Array<{ label: string; value: string }>
   suggested_asr_models?: Array<{ label: string; value: string }>
   default_capabilities?: string[]
+  catalog_urls?: Record<string, string>
 }
 
 export type ProviderMeta = {
@@ -109,6 +118,7 @@ export type ProviderMeta = {
   suggestedEmbeddingModels?: Array<{ label: string; value: string }>
   suggestedRerankModels?: Array<{ label: string; value: string }>
   suggestedASRModels?: Array<{ label: string; value: string }>
+  catalogUrls?: Record<string, string>
 }
 
 /** API 失败时仅保留 custom，避免把模版当成系统已开通 */
@@ -159,6 +169,7 @@ export function presetToMeta(p: ProviderPreset): ProviderMeta {
     suggestedEmbeddingModels: p.suggested_embedding_models || [],
     suggestedRerankModels: p.suggested_rerank_models || [],
     suggestedASRModels: p.suggested_asr_models || [],
+    catalogUrls: p.catalog_urls || {},
   }
 }
 
@@ -317,6 +328,27 @@ export const useProviders = () => {
     }
   }
 
+  const listCatalog = async (vendor: string): Promise<{ data?: CatalogModelItem[]; error?: string }> => {
+    try {
+      const q = vendor ? `?vendor=${encodeURIComponent(vendor)}` : ''
+      const res = await api.get<CatalogModelItem[]>(`/api/v1/provider-model-catalog${q}`)
+      if (res.error) return { error: res.error }
+      return { data: res.data || [] }
+    } catch (err: any) {
+      return { error: err.message || '获取模型名单失败' }
+    }
+  }
+
+  const addCatalog = async (input: { vendor: string; capability: string; model_id: string; label?: string }): Promise<{ data?: CatalogModelItem; error?: string }> => {
+    try {
+      const res = await api.post<CatalogModelItem>('/api/v1/provider-model-catalog', input)
+      if (res.error) return { error: res.error }
+      return { data: res.data }
+    } catch (err: any) {
+      return { error: err.message || '添加模型名失败' }
+    }
+  }
+
   const test = async (id: string): Promise<{ data?: TestResult; error?: string }> => {
     try {
       const res = await api.post<TestResult>(`/api/v1/providers/${id}/test`)
@@ -337,5 +369,7 @@ export const useProviders = () => {
     remove,
     setDefault,
     test,
+    listCatalog,
+    addCatalog,
   }
 }
