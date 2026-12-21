@@ -8,9 +8,9 @@ function readApiBase(): string {
     const resolved = resolveApiBase(String(runtime.public?.apiBase ?? ''))
     if (resolved) return resolved
     if (import.meta.env?.PROD) return ''
-    return 'http://localhost:8080'
+    return 'http://localhost:8180'
   } catch {
-    return 'http://localhost:8080'
+    return 'http://localhost:8180'
   }
 }
 

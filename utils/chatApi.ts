@@ -1,15 +1,15 @@
 import { resolveApiBase } from '~/utils/apiBase'
 
-/** Same base-url rules as useApi (prod empty = same-origin; dev → localhost:8080). */
+/** Same base-url rules as useApi (prod empty = same-origin; dev → localhost:8180). */
 export function readChatApiBase(): string {
   try {
     const runtime = useRuntimeConfig()
     const resolved = resolveApiBase(String(runtime.public?.apiBase ?? ''))
     if (resolved) return resolved
     if (import.meta.env?.PROD) return ''
-    return 'http://localhost:8080'
+    return 'http://localhost:8180'
   } catch {
-    return 'http://localhost:8080'
+    return 'http://localhost:8180'
   }
 }
 

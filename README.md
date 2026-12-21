@@ -31,14 +31,14 @@ pnpm test
 pnpm test:e2e
 ```
 
-`pnpm test:e2e` 会在 3010 起 Nuxt，并用 Playwright 拦截 `/api/v1`，不必先开 Go。第一次先装浏览器：`pnpm exec playwright install chromium`。
+`pnpm test:e2e` 会在 3101 起 Nuxt，并用 Playwright 拦截 `/api/v1`，不必先开 Go。第一次先装浏览器：`pnpm exec playwright install chromium`。
 
 ## Environment Variables
 
 Copy `.env.example` to `.env`:
 
 ```
-API_BASE=http://localhost:8080
+API_BASE=http://localhost:8180
 ```
 
 本地默认打本机后端；生产镜像 `API_BASE` 为空，走同源 `/api/v1/*`。

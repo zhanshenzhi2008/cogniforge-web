@@ -44,7 +44,7 @@ export function isApiSuccessCode(code: number): boolean {
 }
 
 export const defaultConfig: ApiConfig = {
-  baseUrl: 'http://localhost:8080',
+  baseUrl: 'http://localhost:8180',
 }
 
 export const createApiClient = (config: Partial<ApiConfig> = {}) => {

@@ -29,7 +29,7 @@ vi.mock('#imports', () => ({
   useRouter: () => ({ push: vi.fn() }),
   useCookie: () => ({ value: null }),
   useRuntimeConfig: () => ({
-    public: { apiBase: 'http://localhost:8080' },
+    public: { apiBase: 'http://localhost:8180' },
   }),
 }))
 
