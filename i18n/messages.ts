@@ -1151,6 +1151,8 @@ export const M = {
   'models.catalogHint': { 'zh-CN': '名单开始是空的，需要哪个就加哪个。', 'en-US': 'The list starts empty. Add the models you need.' },
   'models.catalogLink': { 'zh-CN': '打开官网查看模型名', 'en-US': 'Open the vendor page for model ids' },
   'models.catalogAddFail': { 'zh-CN': '添加模型名失败', 'en-US': 'Could not add the model id' },
+  'models.catalogDelete': { 'zh-CN': '从名单删除', 'en-US': 'Remove from list' },
+  'models.catalogDeleteFail': { 'zh-CN': '删除模型名失败', 'en-US': 'Could not remove the model id' },
   'models.needModelName': { 'zh-CN': '请选择或添加模型名', 'en-US': 'Pick or add a model id' },
   'models.embeddingModel': { 'zh-CN': '向量模型', 'en-US': 'Embedding model' },
   'models.embedModelPh': { 'zh-CN': '例如：text-embedding-3-small', 'en-US': 'e.g. text-embedding-3-small' },
