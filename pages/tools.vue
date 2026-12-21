@@ -328,6 +328,8 @@
       :loading="deletingLoading"
       @confirm="confirmDelete"
     />
+
+    <CfFetchToolsPanel :view-mode="viewMode" />
   </div>
 </template>
 

@@ -196,6 +196,13 @@ export function isWebFetchOnlyProvider(key: string) {
   return WEB_FETCH_ONLY_PROVIDERS.has((key || '').trim())
 }
 
+/** 仅网页抓取、没有对话/向量等模型能力 → 抓取工具，不进模型主列表 */
+export function isFetchToolOnly(p: Pick<AIProvider, 'capabilities'> | null | undefined) {
+  const caps = p?.capabilities?.length ? p.capabilities : ['chat']
+  const hasModel = caps.some(c => c === 'chat' || c === 'embedding' || c === 'rerank' || c === 'vision' || c === 'asr')
+  return caps.includes('web_fetch') && !hasModel
+}
+
 export function hasCap(p: Pick<AIProvider, 'capabilities'> | null | undefined, cap: string) {
   return !!p?.capabilities?.includes(cap)
 }

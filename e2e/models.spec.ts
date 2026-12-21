@@ -81,6 +81,8 @@ test.describe('models form', () => {
 
   test('Jina model form shows endpoints and hides web fetch', async ({ page }) => {
     await page.goto('/models')
+    await expect(page.getByRole('button', { name: '添加抓取工具' })).toHaveCount(0)
+    await expect(page.locator('.tools-section')).toHaveCount(0)
     await page.getByRole('button', { name: '添加供应商' }).first().click()
     await page.getByText('Jina', { exact: true }).click()
 
@@ -93,15 +95,5 @@ test.describe('models form', () => {
     await form.getByPlaceholder('输入官网模型名后添加').first().fill('jina-embeddings-v3')
     await form.getByRole('button', { name: '添加' }).first().click()
     await expect(form.getByText('jina-embeddings-v3')).toBeVisible()
-  })
-
-  test('tool form can pick Jina Reader or Firecrawl', async ({ page }) => {
-    await page.goto('/models')
-    await page.getByRole('button', { name: '添加抓取工具' }).click()
-    await expect(page.getByText('Jina', { exact: true })).toBeVisible()
-    await expect(page.getByText('Firecrawl', { exact: true })).toBeVisible()
-    await page.getByText('Jina', { exact: true }).click()
-    await expect(page.getByPlaceholder('默认：https://api.jina.ai/v1')).toHaveValue('https://r.jina.ai')
-    await expect(page.getByText('https://r.jina.ai/https://example.com')).toBeVisible()
   })
 })

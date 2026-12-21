@@ -122,7 +122,6 @@
             <UBadge v-if="hasCap(p, 'rerank')" size="sm" variant="subtle" color="info">{{ t('models.capRerank') }}</UBadge>
             <UBadge v-if="hasCap(p, 'vision')" size="sm" variant="subtle" color="info">{{ t('models.capVision') }}</UBadge>
             <UBadge v-if="hasCap(p, 'asr')" size="sm" variant="subtle">{{ t('models.capAsr') }}</UBadge>
-            <UBadge v-if="hasCap(p, 'web_fetch')" size="sm" variant="subtle" color="warning">{{ t('models.capWebFetch') }}</UBadge>
           </div>
           <code class="model-code" :title="p.default_model || ''">{{ p.default_model || '—' }}</code>
           <span
@@ -288,159 +287,6 @@
         </table>
       </div>
     </div>
-    </section>
-
-    <!-- 区域三：工具（非模型） -->
-    <section v-if="!loading" class="models-section tools-section" aria-labelledby="models-tools-title">
-      <div class="models-section-head">
-        <div>
-          <h2 id="models-tools-title" class="models-section-title">
-            {{ t('models.toolsSection') }}
-            <span class="models-section-count">{{ t('models.toolsCount', { n: toolProviders.length }) }}</span>
-          </h2>
-          <p class="models-section-desc">{{ t('models.toolsSectionHint') }}</p>
-        </div>
-        <CfButton tone="secondary" icon="i-lucide-plus" @click="handleCreateTool">
-          {{ t('models.addTool') }}
-        </CfButton>
-      </div>
-      <div v-if="toolProviders.length === 0" class="cf-panel">
-        <CfEmptyState icon="i-lucide-wrench" :message="t('models.toolsEmpty')" />
-      </div>
-      <div v-else-if="viewMode === 'card'" class="provider-grid">
-        <div
-          v-for="p in toolProviders"
-          :key="'tool-' + p.id"
-          class="provider-card"
-          :class="{ 'is-enabled': p.is_enabled, 'is-error': p.status === 'error' }"
-          :title="t('models.hint')"
-          @dblclick="handleView(p)"
-        >
-          <div class="provider-card-top">
-            <div class="provider-cell">
-              <span
-                class="provider-icon"
-                :style="{ background: getProviderMeta(p.provider)?.color + '18', color: getProviderMeta(p.provider)?.color }"
-              >
-                {{ getProviderMeta(p.provider)?.icon }}
-              </span>
-              <div class="provider-cell-text">
-                <div class="provider-name-row">
-                  <span class="provider-name" :title="p.name">{{ p.name }}</span>
-                  <UBadge v-if="p.scope === 'public'" size="sm" variant="subtle" color="info">{{ t('models.scopePublic') }}</UBadge>
-                  <UBadge v-else size="sm" variant="subtle">{{ t('models.scopePrivate') }}</UBadge>
-                </div>
-                <span v-if="showVendorSubtitle(p)" class="provider-type">{{ getProviderMeta(p.provider)?.label || p.provider }}</span>
-              </div>
-            </div>
-          </div>
-          <div class="provider-card-meta">
-            <div class="cap-row">
-              <UBadge v-if="hasCap(p, 'web_fetch')" size="sm" variant="subtle" color="warning">{{ t('models.capWebFetch') }}</UBadge>
-            </div>
-            <span :class="['status-badge', connectionKind(p)]" :title="connectionTitle(p)">
-              <span class="dot" />{{ connectionLabel(p) }}
-            </span>
-          </div>
-          <div class="provider-card-url cf-muted" :title="p.base_url || ''">{{ p.base_url || '—' }}</div>
-          <div class="provider-card-footer" @dblclick.stop>
-            <USwitch
-              :model-value="p.is_enabled"
-              size="sm"
-              :disabled="!canWrite(p)"
-              @update:model-value="handleToggleEnable(p)"
-            />
-            <div class="action-btns">
-              <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
-              <CfButton
-                v-if="canWrite(p)"
-                tone="icon-accent"
-                icon="i-lucide-pencil"
-                :tip="t('common.edit')"
-                @click="handleEdit(p)"
-              />
-              <CfButton
-                v-if="canWrite(p)"
-                tone="icon-danger"
-                icon="i-lucide-trash-2"
-                :tip="t('common.delete')"
-                @click="askDelete(p)"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-      <div v-else class="cf-panel">
-        <div class="cf-table-wrap">
-          <table class="cf-data-table">
-            <thead>
-              <tr>
-                <th>{{ t('models.provider') }}</th>
-                <th>{{ t('models.connection') }}</th>
-                <th>Base URL</th>
-                <th>{{ t('models.enable') }}</th>
-                <th class="cf-col-actions actions-col">{{ t('common.actions') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="p in toolProviders"
-                :key="'tool-row-' + p.id"
-                class="list-row"
-                @dblclick="handleView(p)"
-              >
-                <td>
-                  <div class="provider-cell">
-                    <span
-                      class="provider-icon"
-                      :style="{ background: getProviderMeta(p.provider)?.color + '18', color: getProviderMeta(p.provider)?.color }"
-                    >
-                      {{ getProviderMeta(p.provider)?.icon }}
-                    </span>
-                    <div class="provider-cell-text">
-                      <span class="provider-name">{{ p.name }}</span>
-                      <span class="provider-type">{{ t('models.capWebFetch') }}</span>
-                    </div>
-                  </div>
-                </td>
-                <td>
-                  <span :class="['status-badge', connectionKind(p)]" :title="connectionTitle(p)">
-                    <span class="dot" />{{ connectionLabel(p) }}
-                  </span>
-                </td>
-                <td class="cf-muted url-cell" :title="p.base_url || ''">{{ p.base_url || '—' }}</td>
-                <td @dblclick.stop>
-                  <USwitch
-                    :model-value="p.is_enabled"
-                    size="sm"
-                    :disabled="!canWrite(p)"
-                    @update:model-value="handleToggleEnable(p)"
-                  />
-                </td>
-                <td @dblclick.stop>
-                  <div class="action-btns">
-                    <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
-                    <CfButton
-                      v-if="canWrite(p)"
-                      tone="icon-accent"
-                      icon="i-lucide-pencil"
-                      :tip="t('common.edit')"
-                      @click="handleEdit(p)"
-                    />
-                    <CfButton
-                      v-if="canWrite(p)"
-                      tone="icon-danger"
-                      icon="i-lucide-trash-2"
-                      :tip="t('common.delete')"
-                      @click="askDelete(p)"
-                    />
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
     </section>
 
     <!-- Add / view / edit (same modal) -->
@@ -642,27 +488,21 @@
               <div class="cap-group">
                 <div class="cap-group-title">{{ t('models.capGroupChat') }}</div>
                 <div class="cap-checks">
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="chat" :disabled="toolForm"> {{ t('models.capChat') }}</label>
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="vision" :disabled="toolForm"> {{ t('models.capVision') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="chat"> {{ t('models.capChat') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="vision"> {{ t('models.capVision') }}</label>
                 </div>
               </div>
               <div class="cap-group">
                 <div class="cap-group-title">{{ t('models.capGroupRetrieve') }}</div>
                 <div class="cap-checks">
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="embedding" :disabled="toolForm"> {{ t('models.capEmbed') }}</label>
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="rerank" :disabled="toolForm"> {{ t('models.capRerank') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="embedding"> {{ t('models.capEmbed') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="rerank"> {{ t('models.capRerank') }}</label>
                 </div>
               </div>
               <div class="cap-group">
                 <div class="cap-group-title">{{ t('models.capGroupSpeech') }}</div>
                 <div class="cap-checks">
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="asr" :disabled="toolForm"> {{ t('models.capAsr') }}</label>
-                </div>
-              </div>
-              <div v-if="toolForm" class="cap-group">
-                <div class="cap-group-title">{{ t('models.capGroupTools') }}</div>
-                <div class="cap-checks">
-                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="web_fetch" disabled> {{ t('models.capWebFetch') }}</label>
+                  <label class="cap-check"><input v-model="form.capabilities" type="checkbox" value="asr"> {{ t('models.capAsr') }}</label>
                 </div>
               </div>
             </div>
@@ -893,6 +733,7 @@ import {
   providerLabel,
   getProviderMetaMap,
   isWebFetchOnlyProvider,
+  isFetchToolOnly,
   type AIProvider,
   type ProviderPreset,
   type ProviderMeta,
@@ -901,7 +742,7 @@ import {
   type TestResult,
   type CatalogModelItem,
 } from '@/composables/useProviders'
-import { openAIPath, readerFetchURL } from '@/utils/openaiUrl'
+import { openAIPath } from '@/utils/openaiUrl'
 import type { ViewMode } from '@/components/CfViewModeToggle.vue'
 
 definePageMeta({ layout: 'default' })
@@ -916,14 +757,10 @@ const loading = ref(false)
 const submitting = ref(false)
 const providers = ref<AIProvider[]>([])
 const presetList = ref<ProviderPreset[]>([])
-const toolForm = ref(false)
 const isAdmin = computed(() => user.value?.role === 'admin')
 
-/** 添加模型时不展示 Firecrawl；工具表单只留抓取厂商。 */
+/** 添加模型时不展示 Firecrawl；抓取 Key 在工具页配置。 */
 const formPresetList = computed(() => {
-  if (toolForm.value) {
-    return presetList.value.filter(p => p.id === 'firecrawl' || p.id === 'jina' || p.id === form.provider)
-  }
   return presetList.value.filter(p => p.id !== 'firecrawl' || form.provider === 'firecrawl')
 })
 
@@ -966,15 +803,7 @@ function showVendorSubtitle(p: AIProvider) {
   return !!vendor && vendor !== (p.name || '').trim()
 }
 
-/** 仅网页抓取、无对话/向量/Rerank → 工具区 */
-function isToolOnly(p: AIProvider) {
-  const caps = p.capabilities?.length ? p.capabilities : ['chat']
-  const hasModel = caps.some(c => c === 'chat' || c === 'embedding' || c === 'rerank' || c === 'vision' || c === 'asr')
-  return caps.includes('web_fetch') && !hasModel
-}
-
-const modelProviders = computed(() => providers.value.filter(p => !isToolOnly(p)))
-const toolProviders = computed(() => providers.value.filter(p => isToolOnly(p)))
+const modelProviders = computed(() => providers.value.filter(p => !isFetchToolOnly(p)))
 
 function isChatDefault(p: AIProvider) {
   return isAdmin.value ? !!p.is_default : !!p.is_preferred_chat
@@ -1172,13 +1001,13 @@ const viewingProvider = ref<AIProvider | null>(null)
 const viewMode = ref<ViewMode>('card')
 
 const dialogTitle = computed(() => {
-  if (dialogMode.value === 'create') return toolForm.value ? t('models.createToolTitle') : t('models.createTitle')
+  if (dialogMode.value === 'create') return t('models.createTitle')
   if (dialogMode.value === 'view') return t('models.viewTitle')
   return t('models.editTitle')
 })
 
 const dialogDescription = computed(() => {
-  if (dialogMode.value === 'create') return toolForm.value ? t('models.createToolDesc') : t('models.createDesc')
+  if (dialogMode.value === 'create') return t('models.createDesc')
   if (dialogMode.value === 'view') return t('models.viewDesc')
   return t('models.editDesc')
 })
@@ -1273,7 +1102,6 @@ function fillSuggestionsIfEmpty(_key: string) {
 }
 
 const capabilitiesHintText = computed(() => {
-  if (toolForm.value) return t('models.capabilitiesWebFetchHint')
   if (form.provider === 'jina') return t('models.capabilitiesJinaHint')
   return t('models.capabilitiesHint')
 })
@@ -1323,14 +1151,6 @@ const endpointRows = computed(() => {
   if (form.capabilities.includes('asr')) {
     rows.push({ key: 'asr', label: t('models.capAsr'), method: 'POST', url: openAIPath(base, 'audio/transcriptions') })
   }
-  if (toolForm.value && form.capabilities.includes('web_fetch')) {
-    if (form.provider === 'jina') {
-      rows.push({ key: 'web_fetch', label: t('models.capWebFetch'), method: 'GET', url: readerFetchURL(base) })
-    } else {
-      const root = (base || '').replace(/\/+$/, '') || 'https://api.firecrawl.dev'
-      rows.push({ key: 'web_fetch', label: t('models.capWebFetch'), method: 'POST', url: `${root}/v1/scrape` })
-    }
-  }
   return rows
 })
 
@@ -1346,12 +1166,11 @@ function selectProvider(key: string) {
   if (meta?.defaultBaseURL) {
     form.base_url = meta.defaultBaseURL
   }
-  if (toolForm.value || isWebFetchOnlyProvider(key)) {
-    form.capabilities = ['web_fetch']
+  if (isWebFetchOnlyProvider(key)) {
+    form.capabilities = ['chat']
     form.default_model = ''
     form.embedding_model = ''
     form.rerank_model = ''
-    if (key === 'jina') form.base_url = 'https://r.jina.ai'
   } else if (key === 'jina' && dialogMode.value === 'create') {
     form.capabilities = ['embedding', 'rerank']
     form.default_model = ''
@@ -1406,16 +1225,14 @@ function validate() {
   } else {
     errors.api_key = ''
   }
-  if (!toolForm.value) {
-    const missing =
-      (form.capabilities.includes('chat') && !form.default_model.trim()) ||
-      (form.capabilities.includes('embedding') && !form.embedding_model.trim()) ||
-      (form.capabilities.includes('rerank') && !form.rerank_model.trim()) ||
-      (form.capabilities.includes('asr') && !form.asr_model.trim())
-    if (missing) {
-      toast.add({ title: t('models.needModelName'), color: 'error' })
-      return false
-    }
+  const missing =
+    (form.capabilities.includes('chat') && !form.default_model.trim()) ||
+    (form.capabilities.includes('embedding') && !form.embedding_model.trim()) ||
+    (form.capabilities.includes('rerank') && !form.rerank_model.trim()) ||
+    (form.capabilities.includes('asr') && !form.asr_model.trim())
+  if (missing) {
+    toast.add({ title: t('models.needModelName'), color: 'error' })
+    return false
   }
   return !errors.provider && !errors.name && !errors.api_key
 }
@@ -1431,10 +1248,8 @@ function fillFormFromProvider(p: AIProvider) {
   form.vision_model = p.vision_model || ''
   form.asr_model = p.asr_model || ''
   form.capabilities = p.capabilities?.length ? [...p.capabilities] : ['chat']
-  if (!toolForm.value) {
-    form.capabilities = form.capabilities.filter(c => c !== 'web_fetch')
-    if (!form.capabilities.length) form.capabilities = ['chat']
-  }
+  form.capabilities = form.capabilities.filter(c => c !== 'web_fetch')
+  if (!form.capabilities.length) form.capabilities = ['chat']
   form.priority = clampPriority(p.priority)
   form.is_public = p.scope === 'public'
   if (p.extra_headers) {
@@ -1456,22 +1271,14 @@ const handleCreate = () => {
   dialogMode.value = 'create'
   editingId.value = ''
   viewingProvider.value = null
-  toolForm.value = false
   resetForm()
   dialogVisible.value = true
-}
-
-const handleCreateTool = () => {
-  handleCreate()
-  toolForm.value = true
-  form.capabilities = ['web_fetch']
 }
 
 const handleView = (p: AIProvider) => {
   dialogMode.value = 'view'
   viewingProvider.value = p
   editingId.value = p.id
-  toolForm.value = isToolOnly(p)
   fillFormFromProvider(p)
   dialogVisible.value = true
 }
@@ -1484,7 +1291,6 @@ const handleEdit = (p: AIProvider) => {
   dialogMode.value = 'edit'
   viewingProvider.value = p
   editingId.value = p.id
-  toolForm.value = isToolOnly(p)
   fillFormFromProvider(p)
   dialogVisible.value = true
 }
@@ -1607,7 +1413,7 @@ const handleSubmit = async () => {
         rerank_model: form.rerank_model,
         vision_model: form.vision_model,
         asr_model: form.asr_model,
-        capabilities: toolForm.value ? ['web_fetch'] : form.capabilities.filter(c => c !== 'web_fetch'),
+        capabilities: form.capabilities.filter(c => c !== 'web_fetch'),
         extra_headers: extraHeaders,
         priority: form.priority,
       }
@@ -1629,7 +1435,7 @@ const handleSubmit = async () => {
         rerank_model: form.rerank_model,
         vision_model: form.vision_model,
         asr_model: form.asr_model,
-        capabilities: toolForm.value ? ['web_fetch'] : form.capabilities.filter(c => c !== 'web_fetch'),
+        capabilities: form.capabilities.filter(c => c !== 'web_fetch'),
         extra_headers: extraHeaders,
         priority: form.priority,
         scope,
@@ -2089,10 +1895,6 @@ onMounted(() => {
   margin: 0;
   font-size: 0.8rem;
   color: var(--cf-ink-soft);
-}
-
-.tools-section {
-  margin-top: 8px;
 }
 
 :deep(.default-affordance--on) {
