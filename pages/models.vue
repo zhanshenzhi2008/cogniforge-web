@@ -509,8 +509,8 @@
             <p class="field__hint">{{ capabilitiesHintText }}</p>
           </div>
 
-          <div v-if="endpointRows.length" class="field">
-            <label class="field__label">{{ t('models.endpointsTitle') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+          <div v-if="endpointRows.length" class="field field--endpoints">
+            <label class="field__label">{{ t('models.endpointsTitle') }}</label>
             <ul class="endpoint-list">
               <li v-for="row in endpointRows" :key="row.key">
                 <span class="endpoint-cap">{{ row.label }}</span>
@@ -530,9 +530,11 @@
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
+              :delete-label="t('models.catalogDelete')"
               :hint="t('models.catalogHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('chat', id)"
+              @remove="(item) => removeCatalogModel(item)"
             />
             <p v-if="form.provider === 'deepseek'" class="field__hint">{{ t('models.deepseekHint') }}</p>
             <p v-else-if="form.provider === 'zhipu'" class="field__hint">{{ t('models.zhipuHint') }}</p>
@@ -549,9 +551,11 @@
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
+              :delete-label="t('models.catalogDelete')"
               :hint="t('models.catalogHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('embedding', id)"
+              @remove="(item) => removeCatalogModel(item)"
             />
           </div>
 
@@ -566,9 +570,11 @@
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
+              :delete-label="t('models.catalogDelete')"
               :hint="t('models.rerankModelHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('rerank', id)"
+              @remove="(item) => removeCatalogModel(item)"
             />
           </div>
 
@@ -583,9 +589,11 @@
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
+              :delete-label="t('models.catalogDelete')"
               :hint="t('models.visionModelHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('vision', id)"
+              @remove="(item) => removeCatalogModel(item)"
             />
           </div>
 
@@ -600,9 +608,11 @@
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
+              :delete-label="t('models.catalogDelete')"
               :hint="t('models.asrModelHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('asr', id)"
+              @remove="(item) => removeCatalogModel(item)"
             />
           </div>
 
@@ -755,7 +765,7 @@ definePageMeta({ layout: 'default' })
 const toast = useToast()
 const { t, d } = useLocale()
 const { user } = useAuth()
-const { list, listPresets, create, update, remove, setDefault, test, listCatalog, addCatalog } = useProviders()
+const { list, listPresets, create, update, remove, setDefault, test, listCatalog, addCatalog, deleteCatalog } = useProviders()
 const catalogRows = ref<CatalogModelItem[]>([])
 
 const loading = ref(false)
@@ -1114,7 +1124,7 @@ const capabilitiesHintText = computed(() => {
 function catalogSelectItems(capability: string) {
   return catalogRows.value
     .filter(r => r.capability === capability)
-    .map(r => ({ label: r.label || r.model_id, value: r.model_id }))
+    .map(r => ({ id: r.id, label: r.label || r.model_id, value: r.model_id }))
 }
 
 function catalogDocUrl(capability: string) {
@@ -1136,6 +1146,16 @@ async function addCatalogModel(capability: string, modelId: string) {
   const res = await addCatalog({ vendor: form.provider, capability, model_id: modelId.trim() })
   if (res.error) {
     toast.add({ title: res.error || t('models.catalogAddFail'), color: 'error' })
+    return
+  }
+  await refreshCatalog()
+}
+
+async function removeCatalogModel(item: { id?: string }) {
+  if (!item.id) return
+  const res = await deleteCatalog(item.id)
+  if (res.error) {
+    toast.add({ title: res.error || t('models.catalogDeleteFail'), color: 'error' })
     return
   }
   await refreshCatalog()
@@ -2199,22 +2219,29 @@ onMounted(() => {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
 .endpoint-list li {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
-  align-items: baseline;
+  align-items: center;
+  min-height: 32px;
+  min-width: 0;
 }
 .endpoint-cap {
+  flex-shrink: 0;
   min-width: 4.5em;
   color: var(--cf-ink-soft);
   font-size: 12px;
 }
 .endpoint-list code {
   font-size: 12px;
-  word-break: break-all;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .form-grid {
@@ -2403,6 +2430,15 @@ onMounted(() => {
 
   .url-cell {
     max-width: 120px;
+  }
+
+  .endpoint-list li {
+    flex-wrap: wrap;
+  }
+
+  .endpoint-list code {
+    white-space: normal;
+    word-break: break-all;
   }
 }
 
