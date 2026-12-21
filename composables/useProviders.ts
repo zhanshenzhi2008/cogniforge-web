@@ -356,6 +356,16 @@ export const useProviders = () => {
     }
   }
 
+  const deleteCatalog = async (id: string): Promise<{ error?: string }> => {
+    try {
+      const res = await api.del(`/api/v1/provider-model-catalog/${id}`)
+      if (res.error) return { error: res.error }
+      return {}
+    } catch (err: any) {
+      return { error: err.message || '删除模型名失败' }
+    }
+  }
+
   const test = async (id: string): Promise<{ data?: TestResult; error?: string }> => {
     try {
       const res = await api.post<TestResult>(`/api/v1/providers/${id}/test`)
@@ -378,5 +388,6 @@ export const useProviders = () => {
     test,
     listCatalog,
     addCatalog,
+    deleteCatalog,
   }
 }

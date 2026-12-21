@@ -10,6 +10,19 @@
       :disabled="disabled"
       @update:model-value="(v: string | undefined) => emit('update:modelValue', v || '')"
     >
+      <template #item-trailing="{ item }">
+        <button
+          v-if="item.id"
+          type="button"
+          class="catalog-model__del"
+          :aria-label="deleteLabel"
+          :disabled="disabled"
+          @pointerdown.prevent.stop
+          @click.prevent.stop="emit('remove', item)"
+        >
+          <UIcon name="i-lucide-trash-2" class="size-3.5" />
+        </button>
+      </template>
       <template #content-bottom>
         <div class="catalog-model__menu-add" @pointerdown.stop>
           <button
@@ -56,9 +69,11 @@
 </template>
 
 <script setup lang="ts">
+export type CatalogSelectItem = { label: string; value: string; id?: string }
+
 const props = withDefaults(defineProps<{
   modelValue: string
-  items: Array<{ label: string; value: string }>
+  items: CatalogSelectItem[]
   disabled?: boolean
   docUrl?: string
   pickPh?: string
@@ -66,6 +81,7 @@ const props = withDefaults(defineProps<{
   addPh?: string
   addLabel?: string
   newLabel?: string
+  deleteLabel?: string
   hint?: string
   linkLabel?: string
 }>(), {
@@ -76,6 +92,7 @@ const props = withDefaults(defineProps<{
   addPh: '',
   addLabel: '',
   newLabel: '+新增',
+  deleteLabel: '从名单删除',
   hint: '',
   linkLabel: '',
 })
@@ -83,6 +100,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   add: [value: string]
+  remove: [item: CatalogSelectItem]
 }>()
 
 const open = ref(false)
@@ -154,6 +172,23 @@ function addDraft() {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+.catalog-model__del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--cf-ink-soft);
+  cursor: pointer;
+}
+.catalog-model__del:hover {
+  color: var(--cf-danger);
+  background: color-mix(in srgb, var(--cf-danger) 10%, transparent);
 }
 .catalog-model__link {
   margin-left: 6px;
