@@ -6,6 +6,7 @@ vi.mock('../useApi', () => ({
 
 import {
   applyProviderPresets,
+  isFetchToolOnly,
   matchProviderByBaseURL,
   providerLabel,
   type ProviderPreset,
@@ -66,5 +67,12 @@ describe('provider label and URL match', () => {
     expect(matchProviderByBaseURL('https://api.openai.com/v1')).toBe('openai')
     expect(matchProviderByBaseURL('https://api.groq.com/openai/v1')).toBe('groq')
     expect(matchProviderByBaseURL('https://my-proxy.example/v1')).toBe('')
+  })
+
+  it('treats web-fetch-only rows as fetch tools, not models', () => {
+    expect(isFetchToolOnly({ capabilities: ['web_fetch'] })).toBe(true)
+    expect(isFetchToolOnly({ capabilities: ['embedding', 'rerank'] })).toBe(false)
+    expect(isFetchToolOnly({ capabilities: ['embedding', 'web_fetch'] })).toBe(false)
+    expect(isFetchToolOnly({ capabilities: ['chat'] })).toBe(false)
   })
 })
