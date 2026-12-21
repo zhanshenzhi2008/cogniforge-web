@@ -33,7 +33,7 @@ ENV TZ=Asia/Shanghai
 COPY --from=builder /app/.output/public /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-EXPOSE 3100
+EXPOSE 80
 
 # Traefik 通过 HTTP 代理，无需 TLS
 CMD ["nginx", "-g", "daemon off;"]
