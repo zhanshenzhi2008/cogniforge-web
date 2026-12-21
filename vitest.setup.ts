@@ -12,7 +12,7 @@ vi.mock('#imports', () => ({
   }),
   useCookie: vi.fn(() => ({ value: null })),
   useRuntimeConfig: () => ({
-    public: { apiBase: 'http://localhost:8080' },
+    public: { apiBase: 'http://localhost:8180' },
   }),
 }))
 

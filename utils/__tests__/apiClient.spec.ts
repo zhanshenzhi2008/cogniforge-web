@@ -177,7 +177,7 @@ describe('ApiResponse shape', () => {
   })
 
   it('should use default baseUrl', () => {
-    expect(defaultConfig.baseUrl).toBe('http://localhost:8080')
+    expect(defaultConfig.baseUrl).toBe('http://localhost:8180')
   })
 
   it('should accept custom baseUrl', async () => {
