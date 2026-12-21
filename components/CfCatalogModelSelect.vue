@@ -1,6 +1,7 @@
 <template>
   <div class="catalog-model">
     <USelect
+      v-model:open="open"
       class="w-full"
       :model-value="modelValue || undefined"
       :items="selectItems"
@@ -8,19 +9,39 @@
       :placeholder="items.length ? pickPh : emptyPh"
       :disabled="disabled"
       @update:model-value="(v: string | undefined) => emit('update:modelValue', v || '')"
-    />
-    <div class="catalog-model__add">
-      <UInput
-        v-model="draft"
-        class="w-full"
-        :placeholder="addPh"
-        :disabled="disabled"
-        @keydown.enter.prevent="addDraft"
-      />
-      <CfButton tone="secondary" :disabled="disabled || !draft.trim()" @click="addDraft">
-        {{ addLabel }}
-      </CfButton>
-    </div>
+    >
+      <template #content-bottom>
+        <div class="catalog-model__menu-add" @pointerdown.stop>
+          <button
+            v-if="!adding"
+            type="button"
+            class="catalog-model__new"
+            :disabled="disabled"
+            @click.stop="startAdd"
+          >
+            {{ newLabel }}
+          </button>
+          <div v-else class="catalog-model__add">
+            <UInput
+              ref="draftInput"
+              v-model="draft"
+              class="w-full"
+              :placeholder="addPh"
+              :disabled="disabled"
+              @keydown.stop
+              @keydown.enter.prevent.stop="addDraft"
+            />
+            <CfButton
+              tone="secondary"
+              :disabled="disabled || !draft.trim()"
+              @click.stop="addDraft"
+            >
+              {{ addLabel }}
+            </CfButton>
+          </div>
+        </div>
+      </template>
+    </USelect>
     <p class="field__hint">
       <span>{{ hint }}</span>
       <a
@@ -44,6 +65,7 @@ const props = withDefaults(defineProps<{
   emptyPh?: string
   addPh?: string
   addLabel?: string
+  newLabel?: string
   hint?: string
   linkLabel?: string
 }>(), {
@@ -53,6 +75,7 @@ const props = withDefaults(defineProps<{
   emptyPh: '',
   addPh: '',
   addLabel: '',
+  newLabel: '+新增',
   hint: '',
   linkLabel: '',
 })
@@ -62,7 +85,10 @@ const emit = defineEmits<{
   add: [value: string]
 }>()
 
+const open = ref(false)
+const adding = ref(false)
 const draft = ref('')
+const draftInput = ref<{ inputRef?: HTMLInputElement } | null>(null)
 
 const selectItems = computed(() => {
   const list = [...props.items]
@@ -73,12 +99,29 @@ const selectItems = computed(() => {
   return list
 })
 
+watch(open, (isOpen) => {
+  if (!isOpen) {
+    adding.value = false
+    draft.value = ''
+  }
+})
+
+async function startAdd() {
+  adding.value = true
+  await nextTick()
+  const el = draftInput.value as unknown as { $el?: HTMLElement } | null
+  const input = el?.$el?.querySelector?.('input')
+  input?.focus()
+}
+
 function addDraft() {
   const value = draft.value.trim()
   if (!value) return
   emit('add', value)
   emit('update:modelValue', value)
   draft.value = ''
+  adding.value = false
+  open.value = false
 }
 </script>
 
@@ -88,6 +131,24 @@ function addDraft() {
   flex-direction: column;
   gap: 8px;
   width: 100%;
+}
+.catalog-model__menu-add {
+  padding: 6px;
+  border-top: 1px solid var(--cf-line);
+}
+.catalog-model__new {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 6px 8px;
+  text-align: left;
+  color: var(--cf-accent);
+  font-size: 0.875rem;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.catalog-model__new:hover {
+  background: color-mix(in srgb, var(--cf-accent) 10%, transparent);
 }
 .catalog-model__add {
   display: flex;

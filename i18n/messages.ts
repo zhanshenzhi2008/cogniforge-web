@@ -1147,6 +1147,7 @@ export const M = {
   'models.catalogEmptyPh': { 'zh-CN': '名单还是空的，请先添加', 'en-US': 'The list is empty; add a model first' },
   'models.catalogAddPh': { 'zh-CN': '输入官网模型名后添加', 'en-US': 'Type the official model id, then add' },
   'models.catalogAdd': { 'zh-CN': '添加', 'en-US': 'Add' },
+  'models.catalogNew': { 'zh-CN': '+新增', 'en-US': '+ New' },
   'models.catalogHint': { 'zh-CN': '名单开始是空的，需要哪个就加哪个。', 'en-US': 'The list starts empty. Add the models you need.' },
   'models.catalogLink': { 'zh-CN': '打开官网查看模型名', 'en-US': 'Open the vendor page for model ids' },
   'models.catalogAddFail': { 'zh-CN': '添加模型名失败', 'en-US': 'Could not add the model id' },

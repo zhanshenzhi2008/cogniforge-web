@@ -92,8 +92,11 @@ test.describe('models form', () => {
     await expect(form.getByText('https://api.jina.ai/v1/rerank')).toBeVisible()
     await expect(form.getByRole('link', { name: '打开官网查看模型名' }).first()).toHaveAttribute('href', 'https://jina.ai/embeddings/')
 
-    await form.getByPlaceholder('输入官网模型名后添加').first().fill('jina-embeddings-v3')
-    await form.getByRole('button', { name: '添加' }).first().click()
+    await expect(form.getByPlaceholder('输入官网模型名后添加')).toHaveCount(0)
+    await form.getByRole('combobox').first().click()
+    await page.getByRole('button', { name: '+新增' }).click()
+    await page.getByPlaceholder('输入官网模型名后添加').fill('jina-embeddings-v3')
+    await page.locator('.catalog-model__add').getByRole('button', { name: '添加' }).click()
     await expect(form.getByText('jina-embeddings-v3')).toBeVisible()
   })
 })
