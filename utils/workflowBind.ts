@@ -4,7 +4,7 @@ export const WORKFLOW_BIND_KINDS = [
   'http',
   'code',
   'condition',
-  'team',
+  'multiagent',
   'agent',
   'search',
   'subflow',
@@ -52,7 +52,7 @@ export function isWorkflowBindUnbound(
     const first = conds[0] as { field?: string } | undefined
     return !String(first?.field || '').trim()
   }
-  if (kind === 'team') return !String(d.teamId || '').trim()
+  if (kind === 'multiagent' || kind === 'team') return !String(d.teamId || '').trim()
   if (kind === 'agent') return !String(d.agentId || '').trim()
   if (kind === 'search') return !String(d.knowledgeBaseId || '').trim()
   if (kind === 'subflow') {

@@ -10,7 +10,7 @@ describe('isWorkflowBindUnbound', () => {
   it('covers all bind kinds', () => {
     expect(WORKFLOW_BIND_KINDS).toEqual(
       expect.arrayContaining([
-        'llm', 'http', 'code', 'condition', 'team', 'agent', 'search', 'subflow', 'input', 'output',
+        'llm', 'http', 'code', 'condition', 'multiagent', 'agent', 'search', 'subflow', 'input', 'output',
       ]),
     )
   })
@@ -32,8 +32,9 @@ describe('isWorkflowBindUnbound', () => {
   })
 
   it('detects empty resource binds', () => {
+    expect(isWorkflowBindUnbound('multiagent', {})).toBe(true)
+    expect(isWorkflowBindUnbound('multiagent', { teamId: 't1' })).toBe(false)
     expect(isWorkflowBindUnbound('team', {})).toBe(true)
-    expect(isWorkflowBindUnbound('team', { teamId: 't1' })).toBe(false)
     expect(isWorkflowBindUnbound('agent', {})).toBe(true)
     expect(isWorkflowBindUnbound('agent', { agentId: 'a1' })).toBe(false)
     expect(isWorkflowBindUnbound('search', {})).toBe(true)

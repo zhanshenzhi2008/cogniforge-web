@@ -1,5 +1,5 @@
 /**
- * 多 Agent 小队 API（对齐 Go /api/v1/teams）
+ * 多智能体 API（对齐 Go /api/v1/multi-agents）
  */
 
 import { chatAuthHeaders, readChatApiBase } from '~/utils/chatApi'
@@ -87,7 +87,7 @@ export const useTeams = () => {
 
   const list = async (): Promise<{ data?: AgentTeam[], error?: string }> => {
     try {
-      const res = await api.get<AgentTeam[]>('/api/v1/teams')
+      const res = await api.get<AgentTeam[]>('/api/v1/multi-agents')
       if (res.error) return { error: res.error }
       return { data: res.data || [] }
     }
@@ -98,7 +98,7 @@ export const useTeams = () => {
 
   const get = async (id: string): Promise<{ data?: AgentTeam, error?: string }> => {
     try {
-      const res = await api.get<AgentTeam>(`/api/v1/teams/${id}`)
+      const res = await api.get<AgentTeam>(`/api/v1/multi-agents/${id}`)
       if (res.error) return { error: res.error }
       return { data: res.data }
     }
@@ -109,7 +109,7 @@ export const useTeams = () => {
 
   const create = async (input: CreateTeamInput): Promise<{ data?: AgentTeam, error?: string }> => {
     try {
-      const res = await api.post<AgentTeam>('/api/v1/teams', input)
+      const res = await api.post<AgentTeam>('/api/v1/multi-agents', input)
       if (res.error) return { error: res.error }
       return { data: res.data }
     }
@@ -120,7 +120,7 @@ export const useTeams = () => {
 
   const update = async (id: string, input: UpdateTeamInput): Promise<{ data?: AgentTeam, error?: string }> => {
     try {
-      const res = await api.put<AgentTeam>(`/api/v1/teams/${id}`, input)
+      const res = await api.put<AgentTeam>(`/api/v1/multi-agents/${id}`, input)
       if (res.error) return { error: res.error }
       return { data: res.data }
     }
@@ -131,7 +131,7 @@ export const useTeams = () => {
 
   const remove = async (id: string): Promise<{ error?: string }> => {
     try {
-      const res = await api.del(`/api/v1/teams/${id}`)
+      const res = await api.del(`/api/v1/multi-agents/${id}`)
       if (res.error) return { error: res.error }
       return {}
     }
@@ -151,7 +151,7 @@ export const useTeams = () => {
     },
   ): Promise<{ data?: TeamChatResult, error?: string }> => {
     try {
-      const res = await api.post<TeamChatResult>(`/api/v1/teams/${id}/chat`, body)
+      const res = await api.post<TeamChatResult>(`/api/v1/multi-agents/${id}/chat`, body)
       if (res.error) return { error: res.error }
       return { data: res.data }
     }
@@ -180,7 +180,7 @@ export const useTeams = () => {
         return { error: t('play.authExpired') }
       }
       await fetchSse(
-        `${readChatApiBase()}/api/v1/teams/${id}/chat`,
+        `${readChatApiBase()}/api/v1/multi-agents/${id}/chat`,
         {
           method: 'POST',
           headers: chatAuthHeaders(),
@@ -253,7 +253,7 @@ export const useTeams = () => {
     },
   ): Promise<{ data?: TeamChatResult, error?: string }> => {
     try {
-      const res = await api.post<TeamChatResult>(`/api/v1/teams/${id}/run`, body)
+      const res = await api.post<TeamChatResult>(`/api/v1/multi-agents/${id}/run`, body)
       if (res.error) return { error: res.error }
       return { data: res.data }
     }
@@ -268,7 +268,7 @@ export const useTeams = () => {
   ): Promise<{ data?: { team?: AgentTeam, workflow?: { id: string, name?: string } }, error?: string }> => {
     try {
       const res = await api.post<{ team?: AgentTeam, workflow?: { id: string, name?: string } }>(
-        `/api/v1/teams/${id}/expand-pipeline`,
+        `/api/v1/multi-agents/${id}/expand-pipeline`,
         opts?.layout ? { layout: opts.layout } : {},
       )
       if (res.error) return { error: res.error }

@@ -9,7 +9,7 @@ export type WorkflowNodeKind =
   | 'end'
   | 'llm'
   | 'agent'
-  | 'team'
+  | 'multiagent'
   | 'condition'
   | 'loop'
   | 'http'
@@ -27,7 +27,7 @@ export const WORKFLOW_SETTINGS_PALETTE: WorkflowNodeKind[] = [
   'end',
   'llm',
   'agent',
-  'team',
+  'multiagent',
   'search',
   'subflow',
   'condition',
@@ -120,7 +120,7 @@ export const WORKFLOW_NODE_SETTINGS: WorkflowNodeSettingsSpec[] = [
     ],
   },
   {
-    kind: 'team',
+    kind: 'multiagent',
     inPalette: true,
     caption: '小队名称',
     fields: [
@@ -339,12 +339,12 @@ export type WorkflowLastResultVar = {
 export const WORKFLOW_LAST_RESULT_VARS: WorkflowLastResultVar[] = [
   {
     name: 'last_agent_content',
-    writers: ['llm', 'agent', 'team', 'subflow'],
+    writers: ['llm', 'agent', 'multiagent', 'subflow'],
     noteZh: '文本输出；subflow 仅当结果含 content',
   },
-  { name: 'last_agent_id', writers: ['agent', 'team'], noteZh: 'Agent ID；Team 写活跃成员' },
-  { name: 'last_team_id', writers: ['team'], noteZh: '小队 ID' },
-  { name: 'last_team_goal', writers: ['team'], noteZh: '展开后的总目标；未填则不写' },
+  { name: 'last_agent_id', writers: ['agent', 'multiagent'], noteZh: 'Agent ID；多智能体写活跃成员' },
+  { name: 'last_team_id', writers: ['multiagent'], noteZh: '多智能体 ID' },
+  { name: 'last_team_goal', writers: ['multiagent'], noteZh: '展开后的总目标；未填则不写' },
   { name: 'last_llm_model', writers: ['llm'], noteZh: '实际模型名' },
   { name: 'last_llm_tokens', writers: ['llm'], noteZh: '总 token' },
   { name: 'last_llm_latency_ms', writers: ['llm'], noteZh: '延迟毫秒' },
@@ -389,7 +389,7 @@ export function listPaletteKindsMissingLastVars(): WorkflowNodeKind[] {
   const withOutput: WorkflowNodeKind[] = [
     'llm',
     'agent',
-    'team',
+    'multiagent',
     'search',
     'subflow',
     'condition',

@@ -344,7 +344,8 @@ const displayHint = computed(() => {
   border-color: var(--flow-tone);
   background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
 }
-.flow-node-team {
+.flow-node-team,
+.flow-node-multiagent {
   --flow-tone: #a78bfa;
   border-color: var(--flow-tone);
   background: color-mix(in oklab, var(--flow-tone) 14%, var(--cf-surface-solid, var(--ui-bg)));
@@ -411,6 +412,7 @@ const displayHint = computed(() => {
 .flow-node--unbound.flow-node-condition,
 .flow-node--unbound.flow-node-agent,
 .flow-node--unbound.flow-node-team,
+.flow-node--unbound.flow-node-multiagent,
 .flow-node--unbound.flow-node-search,
 .flow-node--unbound.flow-node-subflow {
   border-color: #f59e0b;

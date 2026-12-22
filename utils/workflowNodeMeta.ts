@@ -10,7 +10,7 @@ export type WorkflowNodeKind =
   | 'end'
   | 'llm'
   | 'agent'
-  | 'team'
+  | 'multiagent'
   | 'condition'
   | 'loop'
   | 'http'
@@ -37,7 +37,7 @@ export const WORKFLOW_NODE_META: Record<WorkflowNodeKind, WorkflowNodeMeta> = {
   end: { icon: CF_ICONS.workflowEnd, tone: 'end', handles: 'end' },
   llm: { icon: CF_ICONS.llm, tone: 'llm', handles: 'io' },
   agent: { icon: CF_ICONS.agent, tone: 'agent', handles: 'io' },
-  team: { icon: CF_ICONS.team, tone: 'team', handles: 'io' },
+  multiagent: { icon: CF_ICONS.team, tone: 'multiagent', handles: 'io' },
   condition: { icon: CF_ICONS.workflow, tone: 'condition', handles: 'branch' },
   loop: { icon: 'i-lucide-repeat', tone: 'loop', handles: 'io' },
   http: { icon: 'i-lucide-globe', tone: 'http', handles: 'io' },
@@ -55,7 +55,7 @@ export const WORKFLOW_PALETTE_TYPES: WorkflowNodeKind[] = [
   'end',
   'llm',
   'agent',
-  'team',
+  'multiagent',
   'search',
   'subflow',
   'condition',
@@ -66,11 +66,21 @@ export const WORKFLOW_PALETTE_TYPES: WorkflowNodeKind[] = [
   'wait',
 ]
 
+/** 画布多智能体节点；旧图 type=team 仍视为同一类 */
+export function isMultiAgentNodeType(type: string): boolean {
+  return type === 'multiagent' || type === 'team'
+}
+
+export function normalizeWorkflowNodeType(type: string): string {
+  return type === 'team' ? 'multiagent' : type
+}
+
 export function getWorkflowNodeMeta(type: string): WorkflowNodeMeta {
   if (type === 'human_action') {
     return { icon: 'i-lucide-user-check', tone: 'wait', handles: 'io' }
   }
-  return WORKFLOW_NODE_META[type as WorkflowNodeKind] || {
+  const kind = normalizeWorkflowNodeType(type)
+  return WORKFLOW_NODE_META[kind as WorkflowNodeKind] || {
     icon: CF_ICONS.fallback,
     tone: 'default',
     handles: 'io',
