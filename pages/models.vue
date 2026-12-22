@@ -159,7 +159,13 @@
               :loading="settingDefaultId === p.id + ':embedding'"
               @click="handleSetDefault(p.id, 'embedding')"
             />
-            <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
+            <CfButton
+              tone="icon"
+              icon="i-lucide-plug-zap"
+              :tip="t('models.test')"
+              :loading="testLoading && testingProviderId === p.id"
+              @click="handleTest(p.id)"
+            />
             <CfButton
               v-if="canWrite(p)"
               tone="icon-accent"
@@ -265,7 +271,13 @@
                     :loading="settingDefaultId === p.id + ':embedding'"
                     @click="handleSetDefault(p.id, 'embedding')"
                   />
-                  <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
+                  <CfButton
+                    tone="icon"
+                    icon="i-lucide-plug-zap"
+                    :tip="t('models.test')"
+                    :loading="testLoading && testingProviderId === p.id"
+                    @click="handleTest(p.id)"
+                  />
                   <CfButton
                     v-if="canWrite(p)"
                     tone="icon-accent"
@@ -693,6 +705,7 @@
               <CfButton
                 tone="secondary"
                 icon="i-lucide-plug-zap"
+                :loading="!!viewingProvider && testLoading && testingProviderId === viewingProvider.id"
                 @click="viewingProvider && handleTest(viewingProvider.id)"
               >
                 {{ t('models.test') }}
@@ -735,7 +748,7 @@
       </template>
     </CfModal>
 
-    <!-- Connection test result -->
+    <!-- 失败才弹出：成功只更新卡片 -->
     <CfModal v-model:open="testModalVisible" :title="t('models.testTitle')" :ui="{ content: 'sm:max-w-md' }">
       <template #body>
         <div class="test-result">
@@ -1106,7 +1119,7 @@ function getProviderMeta(key: string): ProviderMeta | undefined {
 
 type ConnKind = 'ok' | 'fail' | 'testing' | 'untested'
 
-/** 连接检测展示：未测过不显示「正常/可用」，避免种子误导 */
+/** 连接检测展示：未测过写「未测试」；测过写「测试通过 / 测试失败」 */
 function connectionKind(p: AIProvider): ConnKind {
   if (p.status === 'testing') return 'testing'
   if (p.status === 'error') return 'fail'
@@ -1452,18 +1465,55 @@ const handleSetDefault = async (id: string, purpose: DefaultPurpose = 'chat') =>
   }
 }
 
+function patchProviderTestState(id: string, patch: Partial<AIProvider>) {
+  const idx = providers.value.findIndex(p => p.id === id)
+  if (idx >= 0) providers.value[idx] = { ...providers.value[idx], ...patch }
+  if (viewingProvider.value?.id === id) {
+    viewingProvider.value = { ...viewingProvider.value, ...patch }
+  }
+}
+
+async function refreshProvidersQuiet() {
+  const listRes = await list()
+  if (listRes.error) return
+  providers.value = listRes.data || []
+  if (viewingProvider.value) {
+    viewingProvider.value = providers.value.find(p => p.id === viewingProvider.value!.id) || viewingProvider.value
+  }
+}
+
 const handleTest = async (id: string) => {
   testingProviderId.value = id
-  testResult.value = null
-  testModalVisible.value = true
   testLoading.value = true
+  patchProviderTestState(id, { status: 'testing' })
+  if (!testModalVisible.value) testResult.value = null
   const res = await test(id)
   testLoading.value = false
-  if (res.error) {
-    testResult.value = { success: false, message: res.error, latency_ms: 0 }
-  } else if (res.data) {
-    testResult.value = res.data
+  const result: TestResult = res.error
+    ? { success: false, message: res.error, latency_ms: 0 }
+    : (res.data || { success: false, message: t('models.testFail'), latency_ms: 0 })
+  testResult.value = result
+  const tested: Partial<AIProvider> = {
+    status: result.success ? 'active' : 'error',
+    last_test_at: new Date().toISOString(),
+    last_error: result.success ? '' : result.message,
   }
+  patchProviderTestState(id, tested)
+  await refreshProvidersQuiet()
+  const latest = providers.value.find(p => p.id === id)
+  const expected = result.success ? 'ok' : 'fail'
+  if (!latest || connectionKind(latest) !== expected) {
+    patchProviderTestState(id, tested)
+  }
+  if (result.success) {
+    testModalVisible.value = false
+    toast.add({
+      title: result.latency_ms ? t('models.testOkMs', { ms: result.latency_ms }) : t('models.testOk'),
+      color: 'success',
+    })
+    return
+  }
+  testModalVisible.value = true
 }
 
 const reTest = async () => {

@@ -120,6 +120,12 @@ test.describe('models form', () => {
     await expect(form.getByText('名单开始是空的')).toHaveCount(0)
     await expect(form.getByText('只填根地址，一般到 /v1。')).toBeVisible()
     await expect(form.locator('.field__label').filter({ hasText: '厂商' }).locator('.cf-field-help')).toBeVisible()
+    await form.locator('.field__label').filter({ hasText: '能力' }).locator('.cf-field-help').hover()
+    const capTip = page.locator('[data-slot="content"]').filter({ hasText: 'Jina 向量和 Rerank 共用 api.jina.ai' })
+    await expect(capTip).toBeVisible()
+    await expect(capTip).toContainText('勾选后下方会列出实际调用的接口')
+    await expect(capTip.locator('[data-slot="text"]')).toHaveCSS('text-overflow', 'clip')
+    await page.mouse.move(0, 0)
 
     await expect(form.getByPlaceholder('输入官网模型名后添加')).toHaveCount(0)
     const embeddingSelect = form.locator('.catalog-model').first()
@@ -184,6 +190,15 @@ test.describe('models form', () => {
     await expect(page.getByText('DeepSeek').first()).toBeVisible()
     await page.getByRole('button', { name: '编辑' }).first().click()
     const form = page.locator('#provider-form')
+    await form.locator('.field__label').filter({ hasText: '能力' }).locator('.cf-field-help').hover()
+    const capTip = page.locator('[data-slot="content"]').filter({ hasText: '按分组勾选' })
+    await expect(capTip).toBeVisible()
+    await expect(capTip).toContainText('音视频勾语音转写')
+    await expect(capTip.locator('[data-slot="text"]')).toHaveCSS('text-overflow', 'clip')
+    const tipBox = await capTip.boundingBox()
+    expect(tipBox).toBeTruthy()
+    expect(tipBox!.height).toBeGreaterThan(28)
+    await page.mouse.move(0, 0)
     await expect(form.locator('input[type="password"]')).toHaveValue('abcd***wxyz')
     await form.locator('input[type="password"]').click()
     await expect(form.locator('input[type="password"]')).toHaveValue('')
@@ -191,5 +206,89 @@ test.describe('models form', () => {
     await expect.poll(() => puts.length).toBe(1)
     expect(puts[0].api_key).toBeUndefined()
     expect(JSON.stringify(puts[0])).not.toContain('***')
+  })
+
+  test('successful connection test updates card without result modal', async ({ page }) => {
+    const saved = {
+      id: 'p-test',
+      name: 'DeepSeek',
+      provider: 'deepseek',
+      base_url: 'https://api.deepseek.com/v1',
+      default_model: 'deepseek-chat',
+      embedding_model: '',
+      rerank_model: '',
+      capabilities: ['chat'],
+      extra_headers: null,
+      can_write: true,
+      is_enabled: true,
+      is_default: false,
+      is_default_embedding: false,
+      priority: 0,
+      status: 'active',
+      last_test_at: null,
+      last_error: '',
+      api_key: 'abcd***wxyz',
+      created_at: '',
+      updated_at: '',
+      scope: 'private',
+    }
+    await mockModelsAPI(page, [saved])
+    await page.route(/\/api\/v1\/providers\/p-test\/test$/, async (route: Route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(ok({ success: true, message: '连接成功 (HTTP 200)', latency_ms: 42 })),
+      })
+    })
+
+    await page.goto('/models')
+    await expect(page.getByText('DeepSeek').first()).toBeVisible()
+    await expect(page.getByText('未测试')).toBeVisible()
+    await page.getByRole('button', { name: '测试连接' }).click()
+    await expect(page.getByText('连接成功，耗时 42ms', { exact: true })).toBeVisible()
+    await expect(page.getByText('连接测试失败')).toHaveCount(0)
+    await expect(page.getByText('连接测试结果')).toHaveCount(0)
+    await expect(page.locator('.status-badge').filter({ hasText: '测试通过' })).toBeVisible()
+    await expect(page.locator('.status-badge').filter({ hasText: '未测试' })).toHaveCount(0)
+  })
+
+  test('failed connection test opens modal with reason', async ({ page }) => {
+    const saved = {
+      id: 'p-fail',
+      name: 'DeepSeek',
+      provider: 'deepseek',
+      base_url: 'https://api.deepseek.com/v1',
+      default_model: 'deepseek-chat',
+      embedding_model: '',
+      rerank_model: '',
+      capabilities: ['chat'],
+      extra_headers: null,
+      can_write: true,
+      is_enabled: true,
+      is_default: false,
+      is_default_embedding: false,
+      priority: 0,
+      status: 'active',
+      last_test_at: null,
+      last_error: '',
+      api_key: 'abcd***wxyz',
+      created_at: '',
+      updated_at: '',
+      scope: 'private',
+    }
+    await mockModelsAPI(page, [saved])
+    await page.route(/\/api\/v1\/providers\/p-fail\/test$/, async (route: Route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(ok({ success: false, message: 'HTTP 401: invalid api key', latency_ms: 18 })),
+      })
+    })
+
+    await page.goto('/models')
+    await page.getByRole('button', { name: '测试连接' }).click()
+    await expect(page.locator('.status-badge').filter({ hasText: '测试失败' })).toBeVisible()
+    await expect(page.getByText('连接测试失败')).toBeVisible()
+    await expect(page.getByText('HTTP 401: invalid api key')).toBeVisible()
   })
 })
