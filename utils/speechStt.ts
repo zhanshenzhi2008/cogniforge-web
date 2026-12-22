@@ -46,17 +46,39 @@ export type SttHandlers = {
   onError?: (code: string) => void
 }
 
-/** 启动一次连续听写；调用返回的 stop() 结束。 */
+/** 启动一次听写；调用返回的 stop() 结束。silenceMs 在停顿后自动结束本轮。 */
 export function startSpeechDictation(
-  opts: { lang?: string } & SttHandlers,
+  opts: { lang?: string; continuous?: boolean; silenceMs?: number } & SttHandlers,
 ): { stop: () => void } | null {
   const rec = createSpeechRecognition()
   if (!rec) return null
 
   let stopped = false
+  let silenceTimer: ReturnType<typeof setTimeout> | null = null
   rec.lang = opts.lang || 'zh-CN'
-  rec.continuous = true
+  rec.continuous = opts.continuous !== false
   rec.interimResults = true
+
+  const clearSilence = () => {
+    if (silenceTimer) {
+      clearTimeout(silenceTimer)
+      silenceTimer = null
+    }
+  }
+
+  const armSilence = () => {
+    if (!opts.silenceMs || stopped) return
+    clearSilence()
+    silenceTimer = setTimeout(() => {
+      silenceTimer = null
+      if (stopped) return
+      try {
+        rec.stop()
+      } catch {
+        opts.onEnd?.()
+      }
+    }, opts.silenceMs)
+  }
 
   rec.onresult = (ev) => {
     let interim = ''
@@ -69,19 +91,17 @@ export function startSpeechDictation(
     }
     if (finals) opts.onFinal?.(finals)
     if (interim) opts.onInterim?.(interim)
+    if (finals || interim) armSilence()
   }
 
   rec.onerror = (ev) => {
+    clearSilence()
     opts.onError?.(ev.error || 'unknown')
   }
 
   rec.onend = () => {
-    if (!stopped) {
-      // some browsers end unexpectedly; surface as end
-      opts.onEnd?.()
-    } else {
-      opts.onEnd?.()
-    }
+    clearSilence()
+    opts.onEnd?.()
   }
 
   try {
@@ -94,9 +114,11 @@ export function startSpeechDictation(
   return {
     stop: () => {
       stopped = true
+      clearSilence()
       try {
         rec.onresult = null
         rec.onerror = null
+        rec.onend = null
         rec.stop()
       } catch {
         try {

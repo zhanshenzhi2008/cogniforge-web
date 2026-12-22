@@ -161,28 +161,32 @@
                 class="message-md"
                 v-html="renderMarkdown(text)"
               />
-              <div
-                v-if="text && !streaming"
-                class="message-actions"
-              >
-                <CfButton
-                  tone="icon"
-                  icon="i-lucide-copy"
-                  :tip="t('common.copy')"
-                  @click="copyMessageText(text)"
-                />
-                <CfButton
-                  v-if="message?.role === 'user' && !insertAfterId"
-                  tone="icon"
-                  icon="i-lucide-git-branch"
-                  :tip="t('play.insertAfter')"
-                  @click="beginInsert(message.id)"
-                />
-                <span
-                  v-if="messageTimeLabel(message?.id)"
-                  class="message-actions__time"
-                >{{ messageTimeLabel(message?.id) }}</span>
-              </div>
+            </div>
+          </template>
+
+          <template #message-actions="{ message, text }">
+            <div
+              v-if="text && !streaming"
+              class="message-actions"
+              :class="message?.role === 'user' ? 'is-user' : 'is-assistant'"
+            >
+              <CfButton
+                tone="icon"
+                icon="i-lucide-copy"
+                :tip="t('common.copy')"
+                @click="copyMessageText(text)"
+              />
+              <CfButton
+                v-if="message?.role === 'user' && !insertAfterId"
+                tone="icon"
+                icon="i-lucide-git-branch"
+                :tip="t('play.insertAfter')"
+                @click="beginInsert(message.id)"
+              />
+              <span
+                v-if="messageTimeLabel(message?.id)"
+                class="message-actions__time"
+              >{{ messageTimeLabel(message?.id) }}</span>
             </div>
           </template>
 
@@ -1813,27 +1817,15 @@ watch(sidebarCollapsed, (collapsed) => {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  position: relative;
 }
 
 .message-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  min-height: 28px;
-  margin-top: 2px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s ease;
-}
-
-.message-body:hover .message-actions,
-.message-body:focus-within .message-actions {
-  opacity: 1;
-  pointer-events: auto;
+  display: contents;
 }
 
 .message-actions__time {
+  order: 5;
   margin-left: 4px;
   padding: 0 4px;
   font-size: 11px;
