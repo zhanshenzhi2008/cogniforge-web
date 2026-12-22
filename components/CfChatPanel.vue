@@ -70,36 +70,60 @@
         <template #footer>
           <div class="cf-chat-panel__footer">
             <div class="cf-chat-panel__footer-left">
-              <CfButton
-                v-if="sttEnabled"
-                :tone="listening ? 'icon-accent' : 'icon'"
-                :icon="listening ? 'i-lucide-mic-off' : 'i-lucide-mic'"
-                :tip="listening ? t('chat.sttStop') : t('chat.sttStart')"
-                :disabled="disabled || (submitStatus || status) === 'streaming'"
-                @click="toggleListen"
-              />
               <span v-if="listening" class="cf-chat-panel__stt-live">{{ t('chat.sttListening') }}</span>
               <slot name="composer-actions" />
               <span v-if="hint" class="cf-chat-panel__hint">{{ hint }}</span>
             </div>
-            <CfButton
-              v-if="submitLabel && (submitStatus || status) !== 'streaming'"
-              tone="primary"
-              class="cf-chat-panel__submit-label"
-              :disabled="submitDisabled"
-              @click="onSubmit"
-            >
-              {{ submitLabel }}
-            </CfButton>
-            <UChatPromptSubmit
-              v-else
-              class="cf-btn cf-btn--primary"
-              :status="submitStatus || status"
-              color="primary"
-              variant="solid"
-              :disabled="submitDisabled"
-              @stop="emit('stop')"
-            />
+            <div class="cf-chat-panel__footer-right">
+              <template v-if="sttEnabled">
+                <template v-if="listening">
+                  <CfButton
+                    class="cf-chat-panel__stt-round cf-chat-panel__stt-stop"
+                    tone="icon"
+                    icon="i-lucide-mic-off"
+                    :tip="t('chat.sttStop')"
+                    :disabled="disabled"
+                    @click="stopListenKeep"
+                  />
+                  <CfButton
+                    class="cf-chat-panel__stt-round cf-chat-panel__stt-cancel"
+                    tone="primary"
+                    icon="i-lucide-x"
+                    label-mode="tip"
+                    :tip="t('chat.sttCancel')"
+                    :disabled="disabled"
+                    @click="cancelListen"
+                  />
+                </template>
+                <CfButton
+                  v-else
+                  class="cf-chat-panel__stt-start"
+                  tone="icon"
+                  icon="i-lucide-mic"
+                  :tip="t('chat.sttStart')"
+                  :disabled="disabled || (submitStatus || status) === 'streaming'"
+                  @click="startListen"
+                />
+              </template>
+              <CfButton
+                v-if="submitLabel && (submitStatus || status) !== 'streaming'"
+                tone="primary"
+                class="cf-chat-panel__send cf-chat-panel__submit-label"
+                :disabled="submitDisabled"
+                @click="onSubmit"
+              >
+                {{ submitLabel }}
+              </CfButton>
+              <UChatPromptSubmit
+                v-else
+                class="cf-btn cf-btn--primary cf-chat-panel__send"
+                :status="submitStatus || status"
+                color="primary"
+                variant="solid"
+                :disabled="submitDisabled"
+                @stop="emit('stop')"
+              />
+            </div>
           </div>
         </template>
       </UChatPrompt>
@@ -187,6 +211,15 @@ function stopListen() {
   listening.value = false
 }
 
+function stopListenKeep() {
+  stopListen()
+}
+
+function cancelListen() {
+  stopListen()
+  emit('update:modelValue', baseBeforeListen.value)
+}
+
 function joinComposer(base: string, chunk: string) {
   const c = chunk.trim()
   if (!c) return base
@@ -194,15 +227,12 @@ function joinComposer(base: string, chunk: string) {
   return `${base}${sep}${c}`
 }
 
-function toggleListen() {
+function startListen() {
   if (!speechRecognitionSupported()) {
     toast.add({ title: t('chat.sttUnsupported'), color: 'warning' })
     return
   }
-  if (listening.value) {
-    stopListen()
-    return
-  }
+  if (listening.value) return
   // avoid speaking over mic
   stopSpeech()
   clearSpeaking()
@@ -247,7 +277,7 @@ function toggleSpeak(id: string, text: string) {
     clearSpeaking()
     return
   }
-  if (listening.value) stopListen()
+  if (listening.value) stopListenKeep()
   const ok = speakText(text, {
     lang: locale.value,
     onEnd: clearSpeaking,
@@ -260,7 +290,27 @@ function toggleSpeak(id: string, text: string) {
   speakingId.value = id
 }
 
+function onListenEscape(ev: KeyboardEvent) {
+  if (ev.key !== 'Escape' || !listening.value) return
+  ev.preventDefault()
+  ev.stopPropagation()
+  cancelListen()
+}
+
+watch(
+  () => [props.disabled, props.status, props.submitStatus] as const,
+  () => {
+    if (!listening.value) return
+    if (props.disabled || (props.submitStatus || props.status) === 'streaming') stopListenKeep()
+  },
+)
+
+onMounted(() => {
+  window.addEventListener('keydown', onListenEscape, true)
+})
+
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onListenEscape, true)
   stopListen()
   stopSpeech()
 })
@@ -270,6 +320,7 @@ function onInput(value: string) {
 }
 
 function onSubmit() {
+  if (listening.value) stopListenKeep()
   emit('submit')
 }
 </script>
@@ -353,6 +404,38 @@ function onSubmit() {
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+.cf-chat-panel__footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cf-chat-panel__footer-right :deep(.cf-chat-panel__stt-round),
+.cf-chat-panel__footer-right :deep(.cf-chat-panel__stt-cancel) {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+}
+
+.cf-chat-panel__footer-right :deep(.cf-chat-panel__stt-stop) {
+  background: color-mix(in oklab, var(--cf-ink) 14%, var(--cf-bg-elevated)) !important;
+  color: var(--cf-ink) !important;
+}
+
+.cf-chat-panel__footer-right :deep(.cf-chat-panel__stt-stop svg),
+.cf-chat-panel__footer-right :deep(.cf-chat-panel__stt-stop [data-slot="leadingIcon"]) {
+  color: var(--cf-ink) !important;
+  opacity: 1 !important;
+}
+
+.cf-chat-panel__footer-right :deep(.cf-chat-panel__stt-cancel) {
+  background: var(--cf-accent) !important;
+  color: var(--cf-on-accent, #fff) !important;
 }
 
 .cf-chat-panel__hint {

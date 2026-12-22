@@ -283,6 +283,7 @@ export const M = {
   'chat.ttsEmpty': { 'zh-CN': '没有可朗读的文字', 'en-US': 'Nothing to speak' },
   'chat.sttStart': { 'zh-CN': '语音输入', 'en-US': 'Voice input' },
   'chat.sttStop': { 'zh-CN': '停止听写', 'en-US': 'Stop dictation' },
+  'chat.sttCancel': { 'zh-CN': '取消听写', 'en-US': 'Cancel dictation' },
   'chat.sttListening': { 'zh-CN': '正在听…', 'en-US': 'Listening…' },
   'chat.sttUnsupported': {
     'zh-CN': '当前浏览器不支持语音输入（建议 Chrome）',
