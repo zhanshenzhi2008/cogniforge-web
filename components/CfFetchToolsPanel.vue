@@ -222,7 +222,10 @@
               type="password"
               :placeholder="dialogMode === 'edit' ? t('models.keyKeep') : t('models.keyPh')"
               :color="errors.api_key ? 'error' : undefined"
+              autocomplete="off"
               @update:model-value="errors.api_key = ''"
+              @focus="onApiKeyFocus"
+              @blur="onApiKeyBlur"
             />
             <p v-if="errors.api_key" class="field__error">{{ errors.api_key }}</p>
           </div>
@@ -358,6 +361,12 @@ import {
   type TestResult,
 } from '@/composables/useProviders'
 import { readerFetchURL } from '@/utils/openaiUrl'
+import {
+  clearMaskOnFocus,
+  payloadApiKeyForUpdate,
+  restoreMaskOnBlur,
+  savedApiKeyMask as maskSavedApiKey,
+} from '@/utils/apiKeyMask'
 import type { ViewMode } from '@/components/CfViewModeToggle.vue'
 
 const props = withDefaults(defineProps<{ viewMode?: ViewMode }>(), { viewMode: 'card' })
@@ -393,6 +402,7 @@ const form = reactive({
   priority: 0,
   is_public: false,
 })
+const savedApiKeyMask = ref('')
 const errors = reactive({ provider: '', api_key: '' })
 
 const toolProviders = computed(() => providers.value.filter(p => isFetchToolOnly(p)))
@@ -480,11 +490,22 @@ function resetForm() {
   form.provider = ''
   form.name = ''
   form.api_key = ''
+  savedApiKeyMask.value = ''
   form.base_url = ''
   form.priority = 0
   form.is_public = false
   errors.provider = ''
   errors.api_key = ''
+}
+
+function onApiKeyFocus() {
+  if (dialogMode.value !== 'edit') return
+  form.api_key = clearMaskOnFocus(form.api_key, savedApiKeyMask.value)
+}
+
+function onApiKeyBlur() {
+  if (dialogMode.value !== 'edit') return
+  form.api_key = restoreMaskOnBlur(form.api_key, savedApiKeyMask.value)
 }
 
 function selectProvider(key: string) {
@@ -502,7 +523,8 @@ function selectProvider(key: string) {
 function fillFormFromProvider(p: AIProvider) {
   form.provider = p.provider
   form.name = p.name
-  form.api_key = ''
+  savedApiKeyMask.value = maskSavedApiKey(p.api_key)
+  form.api_key = savedApiKeyMask.value
   form.base_url = p.base_url || ''
   form.priority = clampPriority(p.priority)
   form.is_public = p.scope === 'public'
@@ -618,7 +640,7 @@ const handleSubmit = async () => {
         name: form.name,
         provider: form.provider,
         base_url: form.base_url,
-        api_key: form.api_key || undefined,
+        api_key: payloadApiKeyForUpdate(form.api_key, savedApiKeyMask.value),
         capabilities: ['web_fetch'],
         default_model: '',
         embedding_model: '',

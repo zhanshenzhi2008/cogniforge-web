@@ -111,4 +111,59 @@ test.describe('tools page', () => {
     await expect(page.locator('#fetch-tool-form').getByPlaceholder(/默认：/)).toHaveValue('https://r.jina.ai')
     await expect(page.getByText('https://r.jina.ai/https://example.com')).toBeVisible()
   })
+
+  test('edit fetch tool shows saved key mask and save without change omits api_key', async ({ page }) => {
+    const saved = {
+      id: 'tool-saved',
+      name: 'Firecrawl',
+      provider: 'firecrawl',
+      base_url: 'https://api.firecrawl.dev',
+      default_model: '',
+      embedding_model: '',
+      rerank_model: '',
+      capabilities: ['web_fetch'],
+      extra_headers: null,
+      can_write: true,
+      is_enabled: true,
+      is_default: false,
+      is_default_embedding: false,
+      priority: 0,
+      status: 'active',
+      last_test_at: null,
+      last_error: '',
+      api_key: 'fcab***wxyz',
+      created_at: '',
+      updated_at: '',
+      scope: 'private',
+    }
+    const puts: Array<Record<string, unknown>> = []
+
+    await page.route(/\/api\/v1\/providers/, async (route: Route) => {
+      const req = route.request()
+      const path = new URL(req.url()).pathname
+      const method = req.method()
+      if (method === 'GET' && path.endsWith('/api/v1/providers')) {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok([saved])) })
+        return
+      }
+      if (method === 'PUT' && path.endsWith('/api/v1/providers/tool-saved')) {
+        puts.push(req.postDataJSON() as Record<string, unknown>)
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(saved)) })
+        return
+      }
+      await route.fallback()
+    })
+
+    await page.goto('/tools')
+    await expect(page.getByText('Firecrawl').first()).toBeVisible()
+    await page.locator('[aria-labelledby="tools-fetch-title"]').getByRole('button', { name: '编辑' }).click()
+    const form = page.locator('#fetch-tool-form')
+    await expect(form.locator('input[type="password"]')).toHaveValue('fcab***wxyz')
+    await form.locator('input[type="password"]').click()
+    await expect(form.locator('input[type="password"]')).toHaveValue('')
+    await page.getByRole('button', { name: '保存', exact: true }).click()
+    await expect.poll(() => puts.length).toBe(1)
+    expect(puts[0].api_key).toBeUndefined()
+    expect(JSON.stringify(puts[0])).not.toContain('***')
+  })
 })

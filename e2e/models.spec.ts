@@ -26,8 +26,10 @@ const firecrawlPreset = {
   default_capabilities: ['web_fetch'],
 }
 
-async function mockModelsAPI(page: Page) {
+async function mockModelsAPI(page: Page, seedProviders: Array<Record<string, unknown>> = []) {
   const catalog: Array<{ id: string; vendor: string; capability: string; model_id: string; label: string }> = []
+  const providers = [...seedProviders]
+  const puts: Array<Record<string, unknown>> = []
 
   await page.route(/\/api\/v1\/(providers|provider-presets|provider-model-catalog)/, async (route: Route) => {
     const req = route.request()
@@ -36,7 +38,15 @@ async function mockModelsAPI(page: Page) {
     const method = req.method()
 
     if (method === 'GET' && path.endsWith('/api/v1/providers')) {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok([])) })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok(providers)) })
+      return
+    }
+    if (method === 'PUT' && /\/api\/v1\/providers\/[^/]+$/.test(path)) {
+      const body = req.postDataJSON() as Record<string, unknown>
+      puts.push(body)
+      const id = path.split('/').pop()
+      const current = providers.find(p => p.id === id) || {}
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok({ ...current, ...body, api_key: current.api_key })) })
       return
     }
     if (method === 'GET' && path.endsWith('/api/v1/provider-presets')) {
@@ -77,6 +87,7 @@ async function mockModelsAPI(page: Page) {
     }
     await route.fallback()
   })
+  return { puts }
 }
 
 test.describe('models form', () => {
@@ -106,16 +117,79 @@ test.describe('models form', () => {
     expect(labelBox!.x).toBeLessThan(rowBox!.x)
     expect(Math.abs((labelBox!.y + labelBox!.height / 2) - (rowBox!.y + rowBox!.height / 2))).toBeLessThan(16)
     await expect(form.getByRole('link', { name: '打开官网查看模型名' }).first()).toHaveAttribute('href', 'https://jina.ai/embeddings/')
+    await expect(form.getByText('名单开始是空的')).toHaveCount(0)
+    await expect(form.getByText('只填根地址，一般到 /v1。')).toBeVisible()
+    await expect(form.locator('.field__label').filter({ hasText: '厂商' }).locator('.cf-field-help')).toBeVisible()
 
     await expect(form.getByPlaceholder('输入官网模型名后添加')).toHaveCount(0)
-    await form.getByRole('combobox').first().click()
+    const embeddingSelect = form.locator('.catalog-model').first()
+    await embeddingSelect.locator('[data-slot="base"]').click()
     await page.getByRole('button', { name: '+新增' }).click()
     await page.getByPlaceholder('输入官网模型名后添加').fill('jina-embeddings-v3')
     await page.locator('.catalog-model__add').getByRole('button', { name: '添加' }).click()
     await expect(form.getByText('jina-embeddings-v3')).toBeVisible()
 
-    await form.getByRole('combobox').first().click()
-    await page.getByRole('button', { name: '从名单删除' }).click()
+    await embeddingSelect.locator('[data-slot="base"]').click()
+    await page.getByRole('button', { name: '+新增' }).click()
+    await page.getByPlaceholder('输入官网模型名后添加').fill('jina-clip-v2')
+    await page.locator('.catalog-model__add').getByRole('button', { name: '添加' }).click()
+    await expect(form.getByText('jina-clip-v2')).toBeVisible()
+
+    await embeddingSelect.locator('[data-slot="base"]').click()
+    await page.getByPlaceholder('输入关键字筛选').fill('clip')
+    await expect(page.getByRole('option', { name: 'jina-clip-v2' })).toBeVisible()
     await expect(page.getByRole('option', { name: 'jina-embeddings-v3' })).toHaveCount(0)
+    await page.getByPlaceholder('输入关键字筛选').fill('jev3')
+    await expect(page.getByRole('option', { name: 'jina-embeddings-v3' })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'jina-clip-v2' })).toHaveCount(0)
+    await page.getByPlaceholder('输入关键字筛选').fill('zzzz-no-match')
+    await expect(page.getByText('没有匹配的模型名')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(form).toBeVisible()
+
+    await embeddingSelect.locator('[data-slot="base"]').click()
+    await page.getByRole('option', { name: /jina-embeddings-v3/ }).getByRole('button', { name: '从名单删除' }).click()
+    await expect(page.getByRole('option', { name: /jina-embeddings-v3/ })).toHaveCount(0)
+    await page.getByRole('option', { name: /jina-clip-v2/ }).getByRole('button', { name: '从名单删除' }).click()
+    await expect(page.getByRole('option', { name: /jina-clip-v2/ }).getByRole('button', { name: '从名单删除' })).toHaveCount(0)
+  })
+
+  test('edit shows saved key mask and save without change omits api_key', async ({ page }) => {
+    const saved = {
+      id: 'p-saved',
+      name: 'DeepSeek',
+      provider: 'deepseek',
+      base_url: 'https://api.deepseek.com/v1',
+      default_model: 'deepseek-chat',
+      embedding_model: '',
+      rerank_model: '',
+      capabilities: ['chat'],
+      extra_headers: null,
+      can_write: true,
+      is_enabled: true,
+      is_default: false,
+      is_default_embedding: false,
+      priority: 0,
+      status: 'active',
+      last_test_at: null,
+      last_error: '',
+      api_key: 'abcd***wxyz',
+      created_at: '',
+      updated_at: '',
+      scope: 'private',
+    }
+    const { puts } = await mockModelsAPI(page, [saved])
+
+    await page.goto('/models')
+    await expect(page.getByText('DeepSeek').first()).toBeVisible()
+    await page.getByRole('button', { name: '编辑' }).first().click()
+    const form = page.locator('#provider-form')
+    await expect(form.locator('input[type="password"]')).toHaveValue('abcd***wxyz')
+    await form.locator('input[type="password"]').click()
+    await expect(form.locator('input[type="password"]')).toHaveValue('')
+    await page.getByRole('button', { name: '保存', exact: true }).click()
+    await expect.poll(() => puts.length).toBe(1)
+    expect(puts[0].api_key).toBeUndefined()
+    expect(JSON.stringify(puts[0])).not.toContain('***')
   })
 })

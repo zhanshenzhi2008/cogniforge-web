@@ -414,7 +414,11 @@
         <!-- Create / Edit form -->
         <form v-else id="provider-form" class="form-grid cf-form-inline" @submit.prevent="handleSubmit">
           <div class="field">
-            <label class="field__label">{{ t('models.vendor') }} <span class="field__req" aria-hidden="true">*</span></label>
+            <label class="field__label">
+              <span>{{ t('models.vendor') }}</span>
+              <span class="field__req" aria-hidden="true">*</span>
+              <CfFieldHelp :text="vendorHelpText" />
+            </label>
             <div class="provider-type-grid">
               <div
                 v-for="preset in formPresetList"
@@ -428,7 +432,6 @@
                 <span v-if="preset.local" class="local-badge">{{ t('models.local') }}</span>
               </div>
             </div>
-            <p class="field__hint">{{ t('models.presetHint') }}</p>
             <div v-if="form.provider" class="vendor-preview">
               <span class="vendor-preview-kicker">{{ t('models.cardPreviewKicker') }}</span>
               <span class="provider-name">{{ previewDisplayName }}</span>
@@ -441,7 +444,6 @@
                 {{ t('models.useThisVendor', { label: urlVendorLabel }) }}
               </button>
             </p>
-            <p v-if="form.provider === 'custom'" class="field__hint">{{ t('models.customHint') }}</p>
             <p v-if="errors.provider" class="field__error">{{ errors.provider }}</p>
           </div>
 
@@ -466,7 +468,10 @@
               type="password"
               :placeholder="dialogMode === 'edit' ? t('models.keyKeep') : t('models.keyPh')"
               :color="errors.api_key ? 'error' : undefined"
+              autocomplete="off"
               @update:model-value="errors.api_key = ''"
+              @focus="onApiKeyFocus"
+              @blur="onApiKeyBlur"
             />
             <p v-if="errors.api_key" class="field__error">{{ errors.api_key }}</p>
           </div>
@@ -483,7 +488,11 @@
           </div>
 
           <div class="field">
-            <label class="field__label">{{ t('models.capabilities') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+            <label class="field__label">
+              <span>{{ t('models.capabilities') }}</span>
+              <span class="field__req field__req--pad" aria-hidden="true">*</span>
+              <CfFieldHelp :text="capabilitiesHintText" />
+            </label>
             <div class="cap-groups">
               <div class="cap-group">
                 <div class="cap-group-title">{{ t('models.capGroupChat') }}</div>
@@ -506,7 +515,6 @@
                 </div>
               </div>
             </div>
-            <p class="field__hint">{{ capabilitiesHintText }}</p>
           </div>
 
           <div v-if="endpointRows.length" class="field field--endpoints">
@@ -520,24 +528,27 @@
           </div>
 
           <div v-if="form.capabilities.includes('chat')" class="field">
-            <label class="field__label">{{ t('models.defaultModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+            <label class="field__label">
+              <span>{{ t('models.defaultModel') }}</span>
+              <span class="field__req field__req--pad" aria-hidden="true">*</span>
+              <CfFieldHelp v-if="chatModelHelpText" :text="chatModelHelpText" />
+            </label>
             <CfCatalogModelSelect
               v-model="form.default_model"
               :items="catalogSelectItems('chat')"
               :doc-url="catalogDocUrl('chat')"
               :pick-ph="t('models.catalogPickPh')"
               :empty-ph="t('models.catalogEmptyPh')"
+              :search-ph="t('models.catalogSearchPh')"
+              :search-empty="t('models.catalogSearchEmpty')"
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
               :delete-label="t('models.catalogDelete')"
-              :hint="t('models.catalogHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('chat', id)"
               @remove="(item) => removeCatalogModel(item)"
             />
-            <p v-if="form.provider === 'deepseek'" class="field__hint">{{ t('models.deepseekHint') }}</p>
-            <p v-else-if="form.provider === 'zhipu'" class="field__hint">{{ t('models.zhipuHint') }}</p>
           </div>
 
           <div v-if="form.capabilities.includes('embedding')" class="field">
@@ -548,11 +559,12 @@
               :doc-url="catalogDocUrl('embedding')"
               :pick-ph="t('models.catalogPickPh')"
               :empty-ph="t('models.catalogEmptyPh')"
+              :search-ph="t('models.catalogSearchPh')"
+              :search-empty="t('models.catalogSearchEmpty')"
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
               :delete-label="t('models.catalogDelete')"
-              :hint="t('models.catalogHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('embedding', id)"
               @remove="(item) => removeCatalogModel(item)"
@@ -560,18 +572,23 @@
           </div>
 
           <div v-if="form.capabilities.includes('rerank')" class="field">
-            <label class="field__label">{{ t('models.rerankModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+            <label class="field__label">
+              <span>{{ t('models.rerankModel') }}</span>
+              <span class="field__req field__req--pad" aria-hidden="true">*</span>
+              <CfFieldHelp :text="t('models.rerankModelHint')" />
+            </label>
             <CfCatalogModelSelect
               v-model="form.rerank_model"
               :items="catalogSelectItems('rerank')"
               :doc-url="catalogDocUrl('rerank')"
               :pick-ph="t('models.catalogPickPh')"
               :empty-ph="t('models.catalogEmptyPh')"
+              :search-ph="t('models.catalogSearchPh')"
+              :search-empty="t('models.catalogSearchEmpty')"
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
               :delete-label="t('models.catalogDelete')"
-              :hint="t('models.rerankModelHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('rerank', id)"
               @remove="(item) => removeCatalogModel(item)"
@@ -579,18 +596,23 @@
           </div>
 
           <div v-if="form.capabilities.includes('vision')" class="field">
-            <label class="field__label">{{ t('models.visionModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+            <label class="field__label">
+              <span>{{ t('models.visionModel') }}</span>
+              <span class="field__req field__req--pad" aria-hidden="true">*</span>
+              <CfFieldHelp :text="t('models.visionModelHint')" />
+            </label>
             <CfCatalogModelSelect
               v-model="form.vision_model"
               :items="catalogSelectItems('vision')"
               :doc-url="catalogDocUrl('vision')"
               :pick-ph="t('models.catalogPickPh')"
               :empty-ph="t('models.catalogEmptyPh')"
+              :search-ph="t('models.catalogSearchPh')"
+              :search-empty="t('models.catalogSearchEmpty')"
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
               :delete-label="t('models.catalogDelete')"
-              :hint="t('models.visionModelHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('vision', id)"
               @remove="(item) => removeCatalogModel(item)"
@@ -598,18 +620,23 @@
           </div>
 
           <div v-if="form.capabilities.includes('asr')" class="field">
-            <label class="field__label">{{ t('models.asrModel') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+            <label class="field__label">
+              <span>{{ t('models.asrModel') }}</span>
+              <span class="field__req field__req--pad" aria-hidden="true">*</span>
+              <CfFieldHelp :text="t('models.asrModelHint')" />
+            </label>
             <CfCatalogModelSelect
               v-model="form.asr_model"
               :items="catalogSelectItems('asr')"
               :doc-url="catalogDocUrl('asr')"
               :pick-ph="t('models.catalogPickPh')"
               :empty-ph="t('models.catalogEmptyPh')"
+              :search-ph="t('models.catalogSearchPh')"
+              :search-empty="t('models.catalogSearchEmpty')"
               :add-ph="t('models.catalogAddPh')"
               :add-label="t('models.catalogAdd')"
               :new-label="t('models.catalogNew')"
               :delete-label="t('models.catalogDelete')"
-              :hint="t('models.asrModelHint')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('asr', id)"
               @remove="(item) => removeCatalogModel(item)"
@@ -617,20 +644,25 @@
           </div>
 
           <div v-if="form.provider === 'openrouter'" class="field">
-            <label class="field__label">Extra Headers <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+            <label class="field__label">
+              <span>Extra Headers</span>
+              <span class="field__req field__req--pad" aria-hidden="true">*</span>
+              <CfFieldHelp :text="t('models.headersHint')" />
+            </label>
             <UTextarea
               v-model="form.extra_headers_raw"
               class="w-full"
               :rows="3"
               placeholder='{"HTTP-Referer": "https://your-site.com", "X-OpenRouter-Title": "Your App"}'
             />
-            <p class="field__hint">
-              {{ t('models.headersHint') }}
-            </p>
           </div>
 
           <div class="field field--priority">
-            <label class="field__label">{{ t('models.priority') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+            <label class="field__label">
+              <span>{{ t('models.priority') }}</span>
+              <span class="field__req field__req--pad" aria-hidden="true">*</span>
+              <CfFieldHelp :text="t('models.priorityHint')" />
+            </label>
             <UInput
               v-model.number="form.priority"
               class="priority-input"
@@ -639,14 +671,16 @@
               :max="10"
               @blur="form.priority = clampPriority(form.priority)"
             />
-            <p class="field__hint">{{ t('models.priorityHint') }}</p>
           </div>
 
           <div v-if="isAdmin" class="field">
-            <label class="field__label">{{ t('models.scopePublic') }} <span class="field__req field__req--pad" aria-hidden="true">*</span></label>
+            <label class="field__label">
+              <span>{{ t('models.scopePublic') }}</span>
+              <span class="field__req field__req--pad" aria-hidden="true">*</span>
+              <CfFieldHelp :text="t('models.scopePublicHint')" />
+            </label>
             <div class="scope-toggle">
               <USwitch v-model="form.is_public" />
-              <span class="field__hint">{{ t('models.scopePublicHint') }}</span>
             </div>
           </div>
         </form>
@@ -758,6 +792,12 @@ import {
   type CatalogModelItem,
 } from '@/composables/useProviders'
 import { openAIPath } from '@/utils/openaiUrl'
+import {
+  clearMaskOnFocus,
+  payloadApiKeyForUpdate,
+  restoreMaskOnBlur,
+  savedApiKeyMask as maskSavedApiKey,
+} from '@/utils/apiKeyMask'
 import type { ViewMode } from '@/components/CfViewModeToggle.vue'
 
 definePageMeta({ layout: 'default' })
@@ -1052,6 +1092,7 @@ const form = reactive({
   priority: 0,
   is_public: false,
 })
+const savedApiKeyMask = ref('')
 
 const errors = reactive({
   provider: '',
@@ -1119,6 +1160,17 @@ function fillSuggestionsIfEmpty(_key: string) {
 const capabilitiesHintText = computed(() => {
   if (form.provider === 'jina') return t('models.capabilitiesJinaHint')
   return t('models.capabilitiesHint')
+})
+
+const vendorHelpText = computed(() => {
+  if (form.provider === 'custom') return `${t('models.presetHint')} ${t('models.customHint')}`
+  return t('models.presetHint')
+})
+
+const chatModelHelpText = computed(() => {
+  if (form.provider === 'deepseek') return t('models.deepseekHint')
+  if (form.provider === 'zhipu') return t('models.zhipuHint')
+  return ''
 })
 
 function catalogSelectItems(capability: string) {
@@ -1262,10 +1314,21 @@ function validate() {
   return !errors.provider && !errors.name && !errors.api_key
 }
 
+function onApiKeyFocus() {
+  if (dialogMode.value !== 'edit') return
+  form.api_key = clearMaskOnFocus(form.api_key, savedApiKeyMask.value)
+}
+
+function onApiKeyBlur() {
+  if (dialogMode.value !== 'edit') return
+  form.api_key = restoreMaskOnBlur(form.api_key, savedApiKeyMask.value)
+}
+
 function fillFormFromProvider(p: AIProvider) {
   form.provider = p.provider
   form.name = p.name
-  form.api_key = ''
+  savedApiKeyMask.value = maskSavedApiKey(p.api_key)
+  form.api_key = savedApiKeyMask.value
   form.base_url = p.base_url || ''
   form.default_model = p.default_model || ''
   form.embedding_model = p.embedding_model || ''
@@ -1432,7 +1495,7 @@ const handleSubmit = async () => {
         name: form.name,
         provider: form.provider,
         base_url: form.base_url,
-        api_key: form.api_key || undefined,
+        api_key: payloadApiKeyForUpdate(form.api_key, savedApiKeyMask.value),
         default_model: form.default_model,
         embedding_model: form.embedding_model,
         rerank_model: form.rerank_model,
@@ -1485,6 +1548,7 @@ const resetForm = () => {
   form.provider = ''
   form.name = ''
   form.api_key = ''
+  savedApiKeyMask.value = ''
   form.base_url = ''
   form.default_model = ''
   form.embedding_model = ''
@@ -2268,6 +2332,12 @@ onMounted(() => {
 .field__label {
   grid-column: 1;
   grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
   padding-top: 7px;
   font-size: 0.875rem;
   font-weight: 500;
@@ -2278,19 +2348,13 @@ onMounted(() => {
 
 .form-grid.cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack),
 .field.field--priority {
-  grid-template-columns: 6.25rem 4.75rem minmax(0, 1fr);
   align-items: center;
 }
 
 .cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack) > .priority-input,
 .cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack) > :nth-child(2) {
   grid-column: 2;
-}
-
-.cf-form-inline .field.field--priority:not(.field--row):not(.field--compact):not(.field--stack) > .field__hint {
-  grid-column: 3;
-  margin: 0;
-  padding-top: 0;
+  justify-self: start;
 }
 
 .priority-input {
@@ -2418,6 +2482,7 @@ onMounted(() => {
     grid-row: auto;
     padding-top: 0;
     text-align: left;
+    justify-content: flex-start;
   }
 
   .provider-type-grid {
