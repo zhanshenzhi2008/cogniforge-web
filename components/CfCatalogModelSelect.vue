@@ -1,15 +1,26 @@
 <template>
   <div class="catalog-model">
-    <USelect
+    <USelectMenu
       v-model:open="open"
+      v-model:search-term="searchTerm"
       class="w-full"
       :model-value="modelValue || undefined"
-      :items="selectItems"
+      :items="filteredItems"
       value-key="value"
+      ignore-filter
+      :search-input="{ placeholder: searchPh, icon: 'i-lucide-search' }"
       :placeholder="items.length ? pickPh : emptyPh"
       :disabled="disabled"
+      :ui="{ itemTrailingIcon: 'hidden' }"
       @update:model-value="(v: string | undefined) => emit('update:modelValue', v || '')"
     >
+      <template #default>
+        <span v-if="modelValue">{{ modelValue }}</span>
+        <span v-else>{{ items.length ? pickPh : emptyPh }}</span>
+      </template>
+      <template #empty>
+        {{ searchTerm.trim() ? searchEmpty : emptyPh }}
+      </template>
       <template #item-trailing="{ item }">
         <button
           v-if="item.id"
@@ -18,6 +29,7 @@
           :aria-label="deleteLabel"
           :disabled="disabled"
           @pointerdown.prevent.stop
+          @mousedown.prevent.stop
           @click.prevent.stop="emit('remove', item)"
         >
           <UIcon name="i-lucide-trash-2" class="size-3.5" />
@@ -54,21 +66,24 @@
           </div>
         </div>
       </template>
-    </USelect>
-    <p class="field__hint">
-      <span>{{ hint }}</span>
-      <a
-        v-if="docUrl"
-        class="catalog-model__link"
-        :href="docUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-      >{{ linkLabel }}</a>
-    </p>
+    </USelectMenu>
+    <a
+      v-if="docUrl"
+      class="catalog-model__link"
+      :href="docUrl"
+      :aria-label="linkLabel"
+      :title="linkLabel"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <UIcon name="i-lucide-external-link" class="size-3.5" />
+    </a>
   </div>
 </template>
 
 <script setup lang="ts">
+import { catalogFuzzyFilter } from '~/utils/catalogFuzzy'
+
 export type CatalogSelectItem = { label: string; value: string; id?: string }
 
 const props = withDefaults(defineProps<{
@@ -82,8 +97,9 @@ const props = withDefaults(defineProps<{
   addLabel?: string
   newLabel?: string
   deleteLabel?: string
-  hint?: string
   linkLabel?: string
+  searchPh?: string
+  searchEmpty?: string
 }>(), {
   disabled: false,
   docUrl: '',
@@ -93,8 +109,9 @@ const props = withDefaults(defineProps<{
   addLabel: '',
   newLabel: '+新增',
   deleteLabel: '从名单删除',
-  hint: '',
   linkLabel: '',
+  searchPh: '输入关键字筛选',
+  searchEmpty: '没有匹配的模型名',
 })
 
 const emit = defineEmits<{
@@ -106,6 +123,7 @@ const emit = defineEmits<{
 const open = ref(false)
 const adding = ref(false)
 const draft = ref('')
+const searchTerm = ref('')
 const draftInput = ref<{ inputRef?: HTMLInputElement } | null>(null)
 
 const selectItems = computed(() => {
@@ -117,10 +135,15 @@ const selectItems = computed(() => {
   return list
 })
 
+const filteredItems = computed(() =>
+  catalogFuzzyFilter(selectItems.value, searchTerm.value, item => `${item.label} ${item.value}`),
+)
+
 watch(open, (isOpen) => {
   if (!isOpen) {
     adding.value = false
     draft.value = ''
+    searchTerm.value = ''
   }
 })
 
@@ -146,9 +169,13 @@ function addDraft() {
 <style scoped>
 .catalog-model {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
   width: 100%;
+}
+.catalog-model > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 .catalog-model__menu-add {
   padding: 6px;
@@ -191,6 +218,17 @@ function addDraft() {
   background: color-mix(in srgb, var(--cf-danger) 10%, transparent);
 }
 .catalog-model__link {
-  margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 6px;
+  color: var(--cf-ink-soft);
+}
+.catalog-model__link:hover {
+  color: var(--cf-accent);
+  background: color-mix(in srgb, var(--cf-accent) 10%, transparent);
 }
 </style>

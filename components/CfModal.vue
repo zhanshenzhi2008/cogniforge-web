@@ -180,6 +180,8 @@ function onOverlayClick() {
 function onKeydown(e: KeyboardEvent) {
   if (!open.value) return
   if (e.key === 'Escape' && props.dismissible) {
+    // 先关掉下拉/菜单，再关弹窗
+    if (document.querySelector('[data-slot="content"][data-state="open"]')) return
     e.preventDefault()
     close()
   }
