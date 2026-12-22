@@ -66,11 +66,21 @@
         :dead-end="isDeadEnd(id)"
       />
     </template>
+    <template #node-multiagent="{ data, id }">
+      <WorkflowFlowNode
+        kind="multiagent"
+        :label="data.label"
+        :hint="bindNodeHint('multiagent', data)"
+        :unbound="isWorkflowBindUnbound('multiagent', data, bindOpts)"
+        :orphan="isOrphan(id)"
+        :dead-end="isDeadEnd(id)"
+      />
+    </template>
     <template #node-team="{ data, id }">
       <WorkflowFlowNode
-        kind="team"
+        kind="multiagent"
         :label="data.label"
-        :hint="bindNodeHint('team', data)"
+        :hint="bindNodeHint('multiagent', data)"
         :unbound="isWorkflowBindUnbound('team', data, bindOpts)"
         :orphan="isOrphan(id)"
         :dead-end="isDeadEnd(id)"

@@ -1014,7 +1014,7 @@
             <p class="field__hint">{{ t('editor.agentContentResultVarsHint') }}</p>
           </div>
 
-          <div v-if="selectedNode.type === 'team'" class="field">
+          <div v-if="isMultiAgentNodeType(String(selectedNode.type || ''))" class="field">
             <label class="field__label">{{ t('editor.teamPick') }}</label>
             <USelect
               v-if="teamOptions.length"
@@ -1048,7 +1048,7 @@
               <p class="field__hint">{{ t('editor.teamIdHint') }}</p>
             </details>
           </div>
-          <div v-if="selectedNode.type === 'team'" class="field">
+          <div v-if="isMultiAgentNodeType(String(selectedNode.type || ''))" class="field">
             <label class="field__label">{{ t('editor.teamTask') }}</label>
             <UTextarea
               v-model="nodeConfig.prompt"
@@ -1059,7 +1059,7 @@
             <p class="field__hint">{{ t('editor.llmPromptHint') }}</p>
             <p class="field__hint">{{ t('editor.agentContentResultVarsHint') }}</p>
           </div>
-          <div v-if="selectedNode.type === 'team'" class="field">
+          <div v-if="isMultiAgentNodeType(String(selectedNode.type || ''))" class="field">
             <label class="field__label">{{ t('editor.teamGoal') }}</label>
             <UInput
               v-model="nodeConfig.teamGoal"
@@ -1614,7 +1614,7 @@ import {
   isStaleActiveExecution,
   listStaleActiveExecutionIds,
 } from '@/utils/workflowExecStatus'
-import { WORKFLOW_PALETTE_TYPES, getWorkflowNodeMeta } from '@/utils/workflowNodeMeta'
+import { WORKFLOW_PALETTE_TYPES, getWorkflowNodeMeta, isMultiAgentNodeType, normalizeWorkflowNodeType } from '@/utils/workflowNodeMeta'
 import { lastResultVarsForKind } from '@/utils/workflowNodeSettings'
 import { isSubflowSelfReference, isWorkflowBindUnbound } from '@/utils/workflowBind'
 import { formatHttpHeadersJson, parseHttpHeadersJson } from '@/utils/workflowHttpHeaders'
@@ -2617,12 +2617,12 @@ const loadWorkflow = async () => {
           : workflow.definition
         nodes.value = def.nodes?.map((n: any) => ({
           id: n.id,
-          type: n.type,
+          type: normalizeWorkflowNodeType(String(n.type || '')),
           position: n.position,
           data: {
-            label: n.data?.label || getNodeLabel(n.type),
+            label: n.data?.label || getNodeLabel(normalizeWorkflowNodeType(String(n.type || ''))),
             ...n.data,
-            ...(n.type === 'team'
+            ...(isMultiAgentNodeType(String(n.type || ''))
               ? {
                   teamId: n.data?.teamId || n.config?.team_id || '',
                   prompt: n.data?.prompt || n.config?.task || n.config?.prompt || '',
@@ -3035,7 +3035,7 @@ function resolveBindCaption(kind: string, data?: Record<string, unknown> | null)
     const val = String(d.conditionValue ?? first?.value ?? '').trim()
     return val ? `${field} ${op} ${val}` : `${field} ${op}`
   }
-  if (kind === 'team') {
+  if (isMultiAgentNodeType(kind)) {
     const id = String(d.teamId || '').trim()
     return teamOptions.value.find(o => o.value === id)?.label || ''
   }
@@ -3147,7 +3147,7 @@ function resolveBindCaption(kind: string, data?: Record<string, unknown> | null)
 function syncBindCaptions() {
   nodes.value = nodes.value.map((n) => {
     const kind = String(n.type || '')
-    if (!['llm', 'http', 'code', 'condition', 'delay', 'wait', 'loop', 'start', 'team', 'agent', 'search', 'subflow'].includes(kind)) return n
+    if (!['llm', 'http', 'code', 'condition', 'delay', 'wait', 'loop', 'start', 'multiagent', 'team', 'agent', 'search', 'subflow'].includes(kind)) return n
     const caption = resolveBindCaption(kind, n.data)
     if ((n.data?.bindCaption || '') === caption) return n
     return { ...n, data: { ...n.data, bindCaption: caption } }
@@ -3255,7 +3255,7 @@ const handleNodeClick = (event: any) => {
   if (event.node?.type === 'llm') {
     void refreshModelOptions()
   }
-  if (event.node?.type === 'team') {
+  if (isMultiAgentNodeType(String(event.node?.type || ''))) {
     void refreshTeamOptions()
   }
   if (event.node?.type === 'agent') {
@@ -3725,14 +3725,14 @@ function findUnboundBindNodes(): { id: string, label: string, kind: string, self
 function findInactiveTeamNodes(): { id: string, label: string, teamName: string }[] {
   const out: { id: string, label: string, teamName: string }[] = []
   for (const n of nodes.value) {
-    if (String(n.type || '') !== 'team') continue
+    if (!isMultiAgentNodeType(String(n.type || ''))) continue
     const tid = String(n.data?.teamId || n.data?.team_id || '').trim()
     if (!tid || tid.includes('{{')) continue
     const meta = teamStatusById.value[tid]
     if (!meta || meta.active) continue
     out.push({
       id: n.id,
-      label: String(n.data?.label || getNodeLabel('team')),
+      label: String(n.data?.label || getNodeLabel('multiagent')),
       teamName: meta.name || tid,
     })
   }
@@ -4231,7 +4231,7 @@ const handleSave = async () => {
                 timeout_sec,
               }
             })()
-          : n.type === 'team'
+          : isMultiAgentNodeType(String(n.type || ''))
             ? {
                 team_id: n.data?.teamId || '',
                 task: n.data?.prompt || '',
