@@ -61,7 +61,13 @@
             @update:model-value="handleToggleEnable(p)"
           />
           <div class="action-btns">
-            <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
+            <CfButton
+              tone="icon"
+              icon="i-lucide-plug-zap"
+              :tip="t('models.test')"
+              :loading="testLoading && testingProviderId === p.id"
+              @click="handleTest(p.id)"
+            />
             <CfButton
               v-if="canWrite(p)"
               tone="icon-accent"
@@ -129,7 +135,13 @@
               </td>
               <td @dblclick.stop>
                 <div class="action-btns">
-                  <CfButton tone="icon" icon="i-lucide-plug-zap" :tip="t('models.test')" @click="handleTest(p.id)" />
+                  <CfButton
+                    tone="icon"
+                    icon="i-lucide-plug-zap"
+                    :tip="t('models.test')"
+                    :loading="testLoading && testingProviderId === p.id"
+                    @click="handleTest(p.id)"
+                  />
                   <CfButton
                     v-if="canWrite(p)"
                     tone="icon-accent"
@@ -277,7 +289,12 @@
         <div class="modal-actions">
           <template v-if="dialogMode === 'view'">
             <div class="modal-actions__right">
-              <CfButton tone="secondary" icon="i-lucide-plug-zap" @click="viewingProvider && handleTest(viewingProvider.id)">
+              <CfButton
+                tone="secondary"
+                icon="i-lucide-plug-zap"
+                :loading="!!viewingProvider && testLoading && testingProviderId === viewingProvider.id"
+                @click="viewingProvider && handleTest(viewingProvider.id)"
+              >
                 {{ t('models.test') }}
               </CfButton>
               <CfButton
@@ -611,18 +628,55 @@ const handleToggleEnable = async (p: AIProvider) => {
   await fetchAll()
 }
 
+function patchProviderTestState(id: string, patch: Partial<AIProvider>) {
+  const idx = providers.value.findIndex(p => p.id === id)
+  if (idx >= 0) providers.value[idx] = { ...providers.value[idx], ...patch }
+  if (viewingProvider.value?.id === id) {
+    viewingProvider.value = { ...viewingProvider.value, ...patch }
+  }
+}
+
+async function refreshProvidersQuiet() {
+  const listRes = await list()
+  if (listRes.error) return
+  providers.value = Array.isArray(listRes.data) ? listRes.data : []
+  if (viewingProvider.value) {
+    viewingProvider.value = providers.value.find(p => p.id === viewingProvider.value!.id) || viewingProvider.value
+  }
+}
+
 const handleTest = async (id: string) => {
   testingProviderId.value = id
-  testResult.value = null
-  testModalVisible.value = true
   testLoading.value = true
+  patchProviderTestState(id, { status: 'testing' })
+  if (!testModalVisible.value) testResult.value = null
   const res = await test(id)
   testLoading.value = false
-  if (res.error) {
-    testResult.value = { success: false, message: res.error, latency_ms: 0 }
-  } else if (res.data) {
-    testResult.value = res.data
+  const result: TestResult = res.error
+    ? { success: false, message: res.error, latency_ms: 0 }
+    : (res.data || { success: false, message: t('models.testFail'), latency_ms: 0 })
+  testResult.value = result
+  const tested: Partial<AIProvider> = {
+    status: result.success ? 'active' : 'error',
+    last_test_at: new Date().toISOString(),
+    last_error: result.success ? '' : result.message,
   }
+  patchProviderTestState(id, tested)
+  await refreshProvidersQuiet()
+  const latest = providers.value.find(p => p.id === id)
+  const expected = result.success ? 'ok' : 'fail'
+  if (!latest || connectionKind(latest) !== expected) {
+    patchProviderTestState(id, tested)
+  }
+  if (result.success) {
+    testModalVisible.value = false
+    toast.add({
+      title: result.latency_ms ? t('models.testOkMs', { ms: result.latency_ms }) : t('models.testOk'),
+      color: 'success',
+    })
+    return
+  }
+  testModalVisible.value = true
 }
 
 const reTest = async () => {

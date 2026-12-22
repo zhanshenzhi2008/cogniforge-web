@@ -750,6 +750,7 @@ const stageTipUi = {
   content:
     '!h-auto max-w-sm whitespace-normal text-left z-50 !px-3 !py-2.5 rounded-md shadow-lg '
     + '!bg-[var(--cf-surface-solid,#fff)] !text-[var(--cf-ink)] ring ring-[var(--cf-line)]',
+  text: 'whitespace-normal overflow-visible text-clip break-words',
 }
 /** 未勾选时 Nuxt UI 默认 ring-accented 几乎看不见；底色跟工作室面板内凹字段对齐 */
 const toolCheckboxUi = {

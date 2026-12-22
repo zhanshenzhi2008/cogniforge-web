@@ -15,7 +15,8 @@ withDefaults(
 
 const tooltipContent = { side: 'top' as const, collisionPadding: 8 }
 const tooltipUi = {
-  content: 'max-w-xs whitespace-normal !h-auto !px-3 !py-2',
+  content: 'max-w-sm items-start whitespace-normal !h-auto !px-3 !py-2',
+  text: 'whitespace-normal overflow-visible text-clip break-words text-left leading-relaxed',
 }
 </script>
 
