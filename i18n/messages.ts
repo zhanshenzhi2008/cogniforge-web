@@ -386,12 +386,12 @@ export const M = {
 
   'teams.title': { 'zh-CN': '多智能体', 'en-US': 'Multi-agent' },
   'teams.sub': {
-    'zh-CN': '把多个智能体组成协作组。主管/交接用表单即可预览；流水线与并行请生成到现有工作流画布。',
-    'en-US': 'Compose agents to collaborate. Supervisor/handoff work from forms; pipeline and parallel use the existing workflow canvas.',
+    'zh-CN': '把多个智能体组成协作组。主管、交接和流水线可用表单预览；要和 HTTP、条件等混编时再生成到工作流画布。',
+    'en-US': 'Compose agents to collaborate. Supervisor, handoff, and pipeline can be previewed from forms; expand to the workflow canvas to mix with HTTP or conditions.',
   },
   'teams.canvasGuide': {
-    'zh-CN': '画布怎么用：主管分派、交接棒 — 可选展开；流水线 — 需要「生成流水线」才能串行跑；并行 — 用「生成并行图」。都复用工作流，不另做画布。',
-    'en-US': 'Canvas: supervisor/handoff optional; pipeline needs “Build pipeline” to run in order; parallel uses “Build parallel fan-out”. Always the shared workflow canvas.',
+    'zh-CN': '画布怎么用：主管、交接、流水线 — 可选展开；并行 — 用「生成并行图」。都复用工作流，不另做画布。',
+    'en-US': 'Canvas: supervisor, handoff, and pipeline are optional to expand; parallel uses “Build parallel fan-out”. Always the shared workflow canvas.',
   },
   'teams.canvasGuideSummary': { 'zh-CN': '画布说明', 'en-US': 'Canvas tips' },
   'teams.modeHintSupervisor': {
@@ -403,8 +403,8 @@ export const M = {
     'en-US': 'Handoff switches the active agent at runtime — canvas optional unless mixing other nodes.',
   },
   'teams.modeHintPipeline': {
-    'zh-CN': '预览不会按成员顺序自动跑完。要串行请「生成流水线」，在现有工作流画布执行。',
-    'en-US': 'Preview does not auto-run members in order. Build a pipeline and run it on the workflow canvas.',
+    'zh-CN': '预览会按成员顺序依次跑完；要和其它节点混编时再「生成流水线」到工作流画布。',
+    'en-US': 'Preview runs members in order. Expand to the workflow canvas when mixing other nodes.',
   },
   'teams.genFlow': { 'zh-CN': '生成到工作流', 'en-US': 'Expand to workflow' },
   'teams.openFlow': { 'zh-CN': '打开工作流', 'en-US': 'Open workflow' },
@@ -439,8 +439,8 @@ export const M = {
   'teams.previewUsage': { 'zh-CN': '步数 {steps}/{maxSteps} · 深度 {depth}/{maxDepth}', 'en-US': 'steps {steps}/{maxSteps} · depth {depth}/{maxDepth}' },
   'teams.previewProgress': { 'zh-CN': '协作过程', 'en-US': 'Collaboration progress' },
   'teams.pipelinePreviewHint': {
-    'zh-CN': '流水线模式：预览不会自动按成员顺序跑完；要串行请点「生成流水线」到现有工作流画布执行。',
-    'en-US': 'Pipeline mode: preview does not auto-run members in order. Use “Build pipeline” and run on the existing workflow canvas.',
+    'zh-CN': '流水线模式：预览会按成员顺序依次执行，最后一位的回复作为结果。',
+    'en-US': 'Pipeline mode: preview runs members in order and uses the last member’s reply as the result.',
   },
   'teams.workerFailToast': { 'zh-CN': '工人失败已回传主管', 'en-US': 'Worker failure returned to supervisor' },
   'teams.workerRetry': { 'zh-CN': '工人失败自动再试一次', 'en-US': 'Retry worker once on failure' },
