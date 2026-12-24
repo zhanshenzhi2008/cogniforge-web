@@ -106,15 +106,16 @@ export async function mockBackend(page: Page, opts: { quota?: 'ok' | 'gone' | 'a
   })
 }
 
-export async function seedLoggedIn(page: Page) {
-  await page.addInitScript(() => {
+export async function seedLoggedIn(page: Page, opts: { role?: 'user' | 'admin' } = {}) {
+  const role = opts.role ?? 'user'
+  await page.addInitScript((userRole) => {
     localStorage.setItem('token', 'e2e-token')
     localStorage.setItem('user', JSON.stringify({
       id: 'u-e2e',
       email: 'e2e@example.com',
       name: 'E2E User',
-      role: 'user',
+      role: userRole,
     }))
     localStorage.setItem('cf-locale', 'zh-CN')
-  })
+  }, role)
 }
