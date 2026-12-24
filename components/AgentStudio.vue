@@ -681,7 +681,7 @@ const { list: listSkills } = useSkills()
 const { list: listModels } = useModels()
 const { list: listPrompts } = usePrompts()
 const { listKBs, createKB, uploadDoc } = useKnowledgeBases()
-const { list: listConversations } = useConversations()
+const { list: listConversations, get: getConversation, create: createConversation } = useConversations()
 
 const promptTextareaRef = ref<{ $el?: HTMLElement } | null>(null)
 const mentionMenuRef = ref<{ onKey: (e: KeyboardEvent) => boolean } | null>(null)
@@ -771,6 +771,7 @@ const previewMessages = ref<ChatMessage[]>([])
 const previewToolProgress = ref('')
 /** 预览会话沙箱目录键（同页多次执行共享） */
 const previewSandboxSessionId = ref(`studio-${Date.now().toString(36)}`)
+const previewConversationId = ref('')
 /** Last build reply already applied into the left form (avoid double-apply). */
 const buildAppliedKey = ref('')
 
@@ -1565,11 +1566,48 @@ async function onFileInputChange(ev: Event) {
   if (rejected.length) toast.add({ title: t('play.docBadType'), color: 'error' })
 }
 
+function studioPreviewStorageKey() {
+  return agentId.value ? `cogniforge.studio.preview.${agentId.value}` : ''
+}
+
+async function restoreStudioPreview() {
+  if (!import.meta.client || !agentId.value) return
+  const key = studioPreviewStorageKey()
+  const saved = key ? localStorage.getItem(key) || '' : ''
+  if (!saved) return
+  const res = await getConversation(saved)
+  if (res.error || !res.data) {
+    localStorage.removeItem(key)
+    previewConversationId.value = ''
+    return
+  }
+  previewConversationId.value = saved
+  previewMessages.value = (res.data.messages || [])
+    .filter(m => m.role === 'user' || m.role === 'assistant')
+    .map(m => ({ role: m.role as ChatMessage['role'], content: m.content }))
+}
+
+async function ensureStudioPreviewConversation() {
+  if (previewConversationId.value) return previewConversationId.value
+  if (!agentId.value) return ''
+  const res = await createConversation({
+    title: '工作室预览',
+    agent_id: agentId.value,
+    model: form.model,
+    messages: [],
+  })
+  if (!res.data?.id) return ''
+  previewConversationId.value = res.data.id
+  if (import.meta.client) localStorage.setItem(studioPreviewStorageKey(), res.data.id)
+  return res.data.id
+}
+
 async function sendPreview(text: string, attachments: ReturnType<typeof toSendAttachments> = []) {
   if (!agentId.value) {
     toast.add({ title: t('agents.studioPreviewNeedSave'), color: 'warning' })
     return
   }
+  const conversationId = await ensureStudioPreviewConversation()
   const userContent = text || (attachments.length ? t('agents.studioAttachOnly') : '')
   previewMessages.value.push({ role: 'user', content: userContent })
   previewMessages.value.push({ role: 'assistant', content: '' })
@@ -1582,6 +1620,7 @@ async function sendPreview(text: string, attachments: ReturnType<typeof toSendAt
   }, {
     attachments: attachments.length ? attachments : undefined,
     session_id: previewSandboxSessionId.value,
+    conversation_id: conversationId || undefined,
   }, (message) => {
     if (!previewMessages.value[idx]?.content) previewToolProgress.value = message
   })
@@ -1665,6 +1704,7 @@ onMounted(async () => {
   const items = (promptsRes.data || []).map((p) => ({ label: p.name, value: p.id }))
   promptOptions.value = [{ label: t('agents.boundPromptNone'), value: NONE_PROMPT }, ...items]
   if (props.initial) fillFromAgent(props.initial)
+  await restoreStudioPreview()
 })
 </script>
 
