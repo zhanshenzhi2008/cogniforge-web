@@ -43,6 +43,7 @@ export const useChatStream = () => {
     messages: ChatMessage[],
     onChunk: (content: string, done: boolean) => void,
     extras?: ChatStreamExtras,
+    onProgress?: (message: string) => void,
   ): Promise<void> => {
     stopStream()
     streaming.value = true
@@ -73,6 +74,15 @@ export const useChatStream = () => {
         },
         {
           onEvent: (ev) => {
+            if (ev.event === 'cogniforge.progress') {
+              try {
+                const parsed = JSON.parse(ev.data) as { message?: string }
+                if (parsed.message && onProgress) onProgress(parsed.message)
+              } catch {
+                /* ignore bad progress */
+              }
+              return false
+            }
             const parsed = parseOpenAISseData(ev.data)
             if (!parsed) return false
             if (parsed.done) return false

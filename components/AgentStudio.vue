@@ -306,7 +306,7 @@
             <span>{{ t('agents.sourceSkill') }}</span>
           </div>
           <USelect
-            v-model="form.skill_id"
+            v-model="skillSelect"
             class="cfg-row__select"
             :items="skillOptions"
             :placeholder="t('agents.pickSkill')"
@@ -489,6 +489,7 @@
           :placeholder="stagePlaceholder"
           :submit-label="stageSubmitLabel"
           :submit-disabled="composerSubmitDisabled"
+          :thinking-text="stage === 'preview' ? (previewToolProgress || undefined) : undefined"
           :markdown="true"
           composer-wrap-class="stage-composer-wrap"
           prompt-class="stage-prompt"
@@ -767,6 +768,7 @@ const promptOptions = ref<{ label: string; value: string }[]>([
 ])
 const buildMessages = ref<ChatMessage[]>([])
 const previewMessages = ref<ChatMessage[]>([])
+const previewToolProgress = ref('')
 /** 预览会话沙箱目录键（同页多次执行共享） */
 const previewSandboxSessionId = ref(`studio-${Date.now().toString(36)}`)
 /** Last build reply already applied into the left form (avoid double-apply). */
@@ -792,6 +794,14 @@ const boundPromptSelect = computed({
   set: (v: string | undefined | null) => {
     form.prompt_id = !v || v === NONE_PROMPT ? '' : String(v)
     markDirty()
+  },
+})
+/** USelect 不能用空字符串作 value；未选 Skill 用哨兵 */
+const NONE_SKILL = '__none__'
+const skillSelect = computed({
+  get: () => form.skill_id || NONE_SKILL,
+  set: (v: string | undefined | null) => {
+    form.skill_id = !v || v === NONE_SKILL ? '' : String(v)
   },
 })
 const statusEnabled = ref(true)
@@ -924,7 +934,7 @@ const kbOptions = computed(() =>
 )
 
 const skillOptions = computed(() => [
-  { label: t('agents.clearSkill'), value: '' },
+  { label: t('agents.clearSkill'), value: NONE_SKILL },
   ...skills.value.map((s) => ({ label: `${s.icon || ''} ${s.name}`.trim(), value: s.id })),
 ])
 
@@ -1232,7 +1242,7 @@ function skillSystemPrompt(skill: Skill) {
 
 function onSkillChange(id: string | undefined) {
   markDirty()
-  const skillId = id || ''
+  const skillId = !id || id === NONE_SKILL ? '' : id
   form.skill_id = skillId
   if (!skillId) return
   const skill = skills.value.find((s) => s.id === skillId)
@@ -1565,12 +1575,17 @@ async function sendPreview(text: string, attachments: ReturnType<typeof toSendAt
   previewMessages.value.push({ role: 'assistant', content: '' })
   const idx = previewMessages.value.length - 1
   const history = previewMessages.value.slice(0, -1)
+  previewToolProgress.value = ''
   await streamAgentChat(agentId.value, history, (content) => {
+    if (content) previewToolProgress.value = ''
     previewMessages.value[idx] = { role: 'assistant', content }
   }, {
     attachments: attachments.length ? attachments : undefined,
     session_id: previewSandboxSessionId.value,
+  }, (message) => {
+    if (!previewMessages.value[idx]?.content) previewToolProgress.value = message
   })
+  previewToolProgress.value = ''
   if (agentChatError.value) {
     toast.add({ title: agentChatError.value, color: 'error' })
     if (agentChatError.value === t('play.authExpired')) {

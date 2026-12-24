@@ -90,6 +90,7 @@
           :hint="composerHint"
           :submit-status="queueEditingId ? 'ready' : chatStatus"
           :submit-disabled="quotaGone || (!canSend && (queueEditingId ? true : chatStatus === 'ready'))"
+          :thinking-text="toolProgress || undefined"
           @submit="onComposerSubmit"
           @stop="stopStreaming"
         >
@@ -450,6 +451,7 @@ let imageDragDepth = 0
 /** Cached KB id for Playground file uploads */
 const playgroundKBId = ref('')
 const streaming = ref(false)
+const toolProgress = ref('')
 const selectedModel = ref('')
 const models = ref<Model[]>([])
 const agents = ref<Agent[]>([])
@@ -1082,6 +1084,7 @@ const stopStreaming = () => {
   stopAgentStream()
   stopModelStream()
   streaming.value = false
+  toolProgress.value = ''
   messageQueue.value = messageQueue.value.map(item => (
     item.status === 'sending' ? { ...item, status: 'queued' as const } : item
   ))
@@ -1289,8 +1292,13 @@ const sendMessage = async () => {
   })
   const assistantMessage = messages.value[messages.value.length - 1]
 
+  toolProgress.value = ''
   const onChunk = (content: string, _done: boolean) => {
+    if (content) toolProgress.value = ''
     assistantMessage.content = content
+  }
+  const onProgress = (message: string) => {
+    if (!assistantMessage.content) toolProgress.value = message
   }
 
   try {
@@ -1301,7 +1309,7 @@ const sendMessage = async () => {
         attachments: attachments.length ? attachments : undefined,
         variables: agentVariables,
         ...chatParams,
-      })
+      }, onProgress)
       const err = agentChatError.value
       if (err) {
         if (err === t('quota.exhausted')) void refreshQuota()
@@ -1318,7 +1326,7 @@ const sendMessage = async () => {
         attachments: attachments.length ? attachments : undefined,
         mcp_servers: enable_web_search ? ['web_search'] : undefined,
         ...chatParams,
-      })
+      }, onProgress)
       const err = modelChatError.value
       if (err) {
         if (err === t('quota.exhausted')) void refreshQuota()
@@ -1331,6 +1339,7 @@ const sendMessage = async () => {
     }
   } finally {
     streaming.value = false
+    toolProgress.value = ''
     await persistConversation({ allowEmpty: true })
     await refreshQuota()
     await drainQueueIfNeeded()
