@@ -16,7 +16,7 @@
     >
       <template #default>
         <span v-if="modelValue">{{ modelValue }}</span>
-        <span v-else>{{ items.length ? pickPh : emptyPh }}</span>
+        <span v-else class="catalog-model__placeholder">{{ items.length ? pickPh : emptyPh }}</span>
       </template>
       <template #empty>
         {{ searchTerm.trim() ? searchEmpty : emptyPh }}
@@ -30,7 +30,7 @@
           :disabled="disabled"
           @pointerdown.prevent.stop
           @mousedown.prevent.stop
-          @click.prevent.stop="emit('remove', item)"
+          @click.prevent.stop="askRemove(item)"
         >
           <UIcon name="i-lucide-trash-2" class="size-3.5" />
         </button>
@@ -103,8 +103,8 @@ const props = withDefaults(defineProps<{
 }>(), {
   disabled: false,
   docUrl: '',
-  pickPh: '',
-  emptyPh: '',
+  pickPh: '请选择模型',
+  emptyPh: '请添加模型',
   addPh: '',
   addLabel: '',
   newLabel: '+新增',
@@ -126,14 +126,7 @@ const draft = ref('')
 const searchTerm = ref('')
 const draftInput = ref<{ inputRef?: HTMLInputElement } | null>(null)
 
-const selectItems = computed(() => {
-  const list = [...props.items]
-  const current = (props.modelValue || '').trim()
-  if (current && !list.some(i => i.value === current)) {
-    list.unshift({ label: current, value: current })
-  }
-  return list
-})
+const selectItems = computed(() => [...props.items])
 
 const filteredItems = computed(() =>
   catalogFuzzyFilter(selectItems.value, searchTerm.value, item => `${item.label} ${item.value}`),
@@ -155,11 +148,15 @@ async function startAdd() {
   input?.focus()
 }
 
+function askRemove(item: CatalogSelectItem) {
+  open.value = false
+  emit('remove', item)
+}
+
 function addDraft() {
   const value = draft.value.trim()
   if (!value) return
   emit('add', value)
-  emit('update:modelValue', value)
   draft.value = ''
   adding.value = false
   open.value = false
@@ -176,6 +173,9 @@ function addDraft() {
 .catalog-model > :first-child {
   flex: 1;
   min-width: 0;
+}
+.catalog-model__placeholder {
+  color: var(--cf-ink-soft);
 }
 .catalog-model__menu-add {
   padding: 6px;

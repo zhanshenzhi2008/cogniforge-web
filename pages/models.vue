@@ -25,27 +25,29 @@
         <div class="default-groups">
           <div v-for="group in defaultGroups" :key="group.key" class="default-group">
             <div class="default-group-title">{{ group.title }}</div>
-            <div v-for="slot in group.slots" :key="slot.purpose" class="default-picker">
-              <div class="default-picker-head">
-                <span class="default-picker-label">{{ slot.label }}</span>
-                <UBadge size="sm" variant="subtle" color="warning">
-                  {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
-                </UBadge>
-              </div>
-              <div class="default-picker-select-wrap" :title="slot.hoverTitle || undefined">
-                <USelect
-                  class="default-picker-select"
-                  :model-value="slot.selectedId || undefined"
-                  :items="slot.items"
-                  value-key="value"
-                  :placeholder="slot.items.length ? t('models.defaultUnset') : slot.emptyHint"
-                  :disabled="!slot.items.length"
-                  @update:model-value="(id: string | undefined) => onPickDefault(slot.purpose, id)"
-                >
-                  <template #default="{ modelValue }">
-                    {{ defaultClosedLabel(slot, modelValue) }}
-                  </template>
-                </USelect>
+            <div class="default-group-body">
+              <div v-for="slot in group.slots" :key="slot.purpose" class="default-picker">
+                <div class="default-picker-head">
+                  <span class="default-picker-label">{{ slot.label }}</span>
+                  <UBadge size="sm" variant="subtle" color="warning">
+                    {{ isAdmin ? t('models.stripSiteDefault') : t('models.stripMyDefault') }}
+                  </UBadge>
+                </div>
+                <div class="default-picker-select-wrap" :title="slot.hoverTitle || undefined">
+                  <USelect
+                    class="default-picker-select"
+                    :model-value="slot.selectedId || undefined"
+                    :items="slot.items"
+                    value-key="value"
+                    :placeholder="slot.items.length ? t('models.defaultUnset') : slot.emptyHint"
+                    :disabled="!slot.items.length"
+                    @update:model-value="(id: string | undefined) => onPickDefault(slot.purpose, id)"
+                  >
+                    <template #default="{ modelValue }">
+                      {{ defaultClosedLabel(slot, modelValue) }}
+                    </template>
+                  </USelect>
+                </div>
               </div>
             </div>
           </div>
@@ -559,7 +561,7 @@
               :delete-label="t('models.catalogDelete')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('chat', id)"
-              @remove="(item) => removeCatalogModel(item)"
+              @remove="(item) => askRemoveCatalogModel(item)"
             />
           </div>
 
@@ -579,7 +581,7 @@
               :delete-label="t('models.catalogDelete')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('embedding', id)"
-              @remove="(item) => removeCatalogModel(item)"
+              @remove="(item) => askRemoveCatalogModel(item)"
             />
           </div>
 
@@ -603,7 +605,7 @@
               :delete-label="t('models.catalogDelete')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('rerank', id)"
-              @remove="(item) => removeCatalogModel(item)"
+              @remove="(item) => askRemoveCatalogModel(item)"
             />
           </div>
 
@@ -627,7 +629,7 @@
               :delete-label="t('models.catalogDelete')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('vision', id)"
-              @remove="(item) => removeCatalogModel(item)"
+              @remove="(item) => askRemoveCatalogModel(item)"
             />
           </div>
 
@@ -651,7 +653,7 @@
               :delete-label="t('models.catalogDelete')"
               :link-label="t('models.catalogLink')"
               @add="(id: string) => addCatalogModel('asr', id)"
-              @remove="(item) => removeCatalogModel(item)"
+              @remove="(item) => askRemoveCatalogModel(item)"
             />
           </div>
 
@@ -784,6 +786,12 @@
       :message="t('models.deleteText', { name: deleting?.name ?? '' })"
       :loading="deletingLoading"
       @confirm="confirmDelete"
+    />
+    <CfConfirmModal
+      v-model:open="catalogDeleteVisible"
+      :message="t('models.catalogDeleteConfirm', { name: catalogDeleting?.label || catalogDeleting?.value || '' })"
+      :loading="catalogDeletingLoading"
+      @confirm="confirmCatalogDelete"
     />
   </div>
 </template>
@@ -1083,6 +1091,9 @@ const dialogDescription = computed(() => {
 const deleteVisible = ref(false)
 const deletingLoading = ref(false)
 const deleting = ref<AIProvider | null>(null)
+const catalogDeleteVisible = ref(false)
+const catalogDeletingLoading = ref(false)
+const catalogDeleting = ref<{ id?: string; label?: string; value?: string } | null>(null)
 
 const settingDefaultId = ref('')
 const testModalVisible = ref(false)
@@ -1216,14 +1227,28 @@ async function addCatalogModel(capability: string, modelId: string) {
   await refreshCatalog()
 }
 
-async function removeCatalogModel(item: { id?: string }) {
+function askRemoveCatalogModel(item: { id?: string; label?: string; value?: string }) {
   if (!item.id) return
-  const res = await deleteCatalog(item.id)
-  if (res.error) {
-    toast.add({ title: res.error || t('models.catalogDeleteFail'), color: 'error' })
-    return
+  catalogDeleting.value = item
+  catalogDeleteVisible.value = true
+}
+
+async function confirmCatalogDelete() {
+  const item = catalogDeleting.value
+  if (!item?.id) return
+  catalogDeletingLoading.value = true
+  try {
+    const res = await deleteCatalog(item.id)
+    if (res.error) {
+      toast.add({ title: res.error || t('models.catalogDeleteFail'), color: 'error' })
+      return
+    }
+    catalogDeleteVisible.value = false
+    catalogDeleting.value = null
+    await refreshCatalog()
+  } finally {
+    catalogDeletingLoading.value = false
   }
-  await refreshCatalog()
 }
 
 const endpointRows = computed(() => {
@@ -1971,33 +1996,49 @@ onMounted(() => {
   flex-direction: column;
   gap: 8px;
   margin-bottom: 0;
-  padding: 10px 12px;
+  padding: 10px;
   border-radius: 10px;
   border: 1px solid var(--cf-line);
-  background: var(--cf-nav-surface, var(--cf-bg-elevated));
+  background: var(--cf-bg-muted, var(--cf-bg));
 }
 
 .default-groups {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 16px;
-  align-items: start;
+  gap: 10px;
+  align-items: stretch;
 }
 
 .default-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--cf-ink) 16%, transparent);
+  border-radius: 10px;
+  background: var(--cf-nav-surface, var(--cf-bg-elevated));
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--cf-ink) 6%, transparent);
+}
+
+.default-group-title {
+  padding: 8px 12px;
+  border-bottom: 1px solid color-mix(in oklab, var(--cf-accent) 22%, var(--cf-line));
+  background: var(--cf-accent-soft, color-mix(in oklab, var(--cf-accent) 14%, var(--cf-nav-surface, var(--cf-bg-elevated))));
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--cf-ink, inherit);
+  white-space: nowrap;
+}
+
+.default-group-body {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   column-gap: 8px;
   row-gap: 6px;
   align-items: center;
-  min-width: 0;
-}
-
-.default-group-title {
-  grid-column: 1 / -1;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--cf-ink-soft);
+  align-content: start;
+  flex: 1;
+  padding: 8px 10px 10px;
 }
 
 .default-picker {
