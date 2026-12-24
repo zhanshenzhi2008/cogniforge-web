@@ -7,7 +7,7 @@
       </div>
       <div class="header-actions">
         <CfViewModeToggle v-model="viewMode" storage-key="cf-models-view" :aria-label="t('models.viewMode')" />
-        <CfButton tone="primary" icon="i-lucide-plus" @click="handleCreate">
+        <CfButton v-if="hasPermission('provider:edit')" tone="primary" icon="i-lucide-plus" @click="handleCreate">
           {{ t('models.add') }}
         </CfButton>
       </div>
@@ -58,7 +58,7 @@
 
     <div v-if="!providers.length && !loading" class="no-active-strip">
       {{ t('models.noActive') }}
-      <CfButton tone="primary" icon="i-lucide-plus" @click="handleCreate">{{ t('models.add') }}</CfButton>
+      <CfButton v-if="hasPermission('provider:edit')" tone="primary" icon="i-lucide-plus" @click="handleCreate">{{ t('models.add') }}</CfButton>
     </div>
 
     <!-- 区域二：已保存的模型供应商 -->
@@ -826,6 +826,7 @@ definePageMeta({ layout: 'default' })
 const toast = useToast()
 const { t, d } = useLocale()
 const { user } = useAuth()
+const { hasPermission } = usePermission()
 const { list, listPresets, create, update, remove, setDefault, test, listCatalog, addCatalog, deleteCatalog } = useProviders()
 const catalogRows = ref<CatalogModelItem[]>([])
 

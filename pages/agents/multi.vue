@@ -7,7 +7,7 @@
       </div>
       <div class="header-actions">
         <CfViewModeToggle v-model="viewMode" storage-key="cf-teams-view" />
-        <UButton color="primary" @click="showCreate = true">
+        <UButton v-if="hasPermission('multiagent:create')" color="primary" @click="showCreate = true">
           {{ t('teams.new') }}
         </UButton>
       </div>
@@ -51,7 +51,7 @@
     <div v-else-if="teams.length === 0" class="cf-panel">
       <CfEmptyState :icon="CF_ICONS.team" :message="t('teams.empty')">
         <template #action>
-          <UButton color="primary" @click="showCreate = true">
+          <UButton v-if="hasPermission('multiagent:create')" color="primary" @click="showCreate = true">
             {{ t('teams.new') }}
           </UButton>
         </template>
@@ -540,6 +540,7 @@ definePageMeta({ layout: 'default' })
 
 const toast = useToast()
 const { t } = useLocale()
+const { hasPermission } = usePermission()
 const router = useRouter()
 const { list, create, update, remove, streamChat, expandPipeline: apiExpandPipeline } = useTeams()
 const { list: listAgents } = useAgents()

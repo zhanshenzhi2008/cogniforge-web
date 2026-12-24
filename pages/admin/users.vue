@@ -56,7 +56,7 @@
             variant="subtle"
             :color="row.role === 'admin' ? 'error' : 'info'"
           >
-            {{ row.role === 'admin' ? t('role.admin') : t('role.user') }}
+            {{ roleLabel(row.role) }}
           </UBadge>
           <UBadge size="sm" variant="subtle" :color="statusBadgeColor(row.status)">
             {{ statusLabel(row.status) }}
@@ -122,7 +122,7 @@
                   variant="subtle"
                   :color="row.role === 'admin' ? 'error' : 'info'"
                 >
-                  {{ row.role === 'admin' ? t('role.admin') : t('role.user') }}
+                  {{ roleLabel(row.role) }}
                 </UBadge>
               </td>
               <td v-if="showSecurityLevel" class="cf-muted">{{ userClearanceLabel(row.max_security_level) }}</td>
@@ -356,12 +356,14 @@ definePageMeta({
 const toast = useToast()
 const { t, d } = useLocale()
 const { showSecurityLevel } = useSecurityFeatures()
+const { get } = useApi()
 
 const loading = ref(false)
 const viewMode = ref<ViewMode>('card')
 const submitting = ref(false)
 const deletingLoading = ref(false)
 const users = ref<any[]>([])
+const roles = ref<Array<{ name: string; code: string }>>([])
 const searchQuery = ref('')
 const filterStatus = ref('all')
 const showUserModal = ref(false)
@@ -396,10 +398,28 @@ const errors = reactive({
   password: '',
 })
 
-const roleOptions = computed(() => [
-  { label: t('role.user'), value: 'user' },
-  { label: t('role.admin'), value: 'admin' },
-])
+const roleOptions = computed(() => {
+  if (!roles.value.length) {
+    return [
+      { label: t('role.user'), value: 'user' },
+      { label: t('role.admin'), value: 'admin' },
+    ]
+  }
+  return roles.value.map(role => ({ label: role.name, value: role.code }))
+})
+
+function roleLabel(code?: string) {
+  const found = roles.value.find(role => role.code === code)
+  if (found?.name) return found.name
+  if (code === 'admin') return t('role.admin')
+  if (code === 'user') return t('role.user')
+  return code || t('role.user')
+}
+
+const fetchRoles = async () => {
+  const res = await get<Array<{ name: string; code: string }>>('/api/v1/roles')
+  if (!res.error) roles.value = res.data || []
+}
 
 const userClearanceOptions = computed(() => [
   { label: t('users.clearanceFollowRole'), value: '' },
@@ -504,14 +524,17 @@ function validateUserForm() {
 const fetchUsers = async () => {
   loading.value = true
   try {
-    const params: any = {}
-    if (searchQuery.value) params.search = searchQuery.value
-    if (filterStatus.value && filterStatus.value !== 'all') params.status = filterStatus.value
+    const params = new URLSearchParams({ page: '1', page_size: '100' })
+    if (searchQuery.value) params.set('search', searchQuery.value)
+    if (filterStatus.value && filterStatus.value !== 'all') params.set('status', filterStatus.value)
 
-    const data = await $fetch('/api/v1/admin/users', {
-      params,
-    })
-    users.value = (data as any).users || []
+    const res = await get<{ users?: any[] }>(`/api/v1/admin/users?${params.toString()}`)
+    if (res.error) {
+      toast.add({ title: t('users.listFail'), color: 'error' })
+      users.value = []
+      return
+    }
+    users.value = res.data?.users || []
     page.value = 1
   } catch {
     toast.add({ title: t('users.listFail'), color: 'error' })
@@ -697,6 +720,7 @@ const handleStatusConfirm = async () => {
 }
 
 onMounted(() => {
+  fetchRoles()
   fetchUsers()
 })
 </script>

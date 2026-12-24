@@ -289,6 +289,11 @@ definePageMeta({
 const { listRequestLogs, getUsageStats, listSecurityAudits } = useMonitor()
 const { t, d } = useLocale()
 const { showSecurityLevel } = useSecurityFeatures()
+const { hasPermission } = usePermission()
+
+if (import.meta.client && !hasPermission('monitor:view')) {
+  await navigateTo('/')
+}
 
 const activeTab = ref<'requests' | 'security'>('requests')
 const logs = ref<RequestLog[]>([])

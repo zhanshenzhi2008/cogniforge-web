@@ -89,7 +89,7 @@ test.describe('roles form pages', () => {
 
   test('edit role opens a full page with breadcrumb, not a modal', async ({ page }) => {
     await page.goto('/admin/roles')
-    await expect(page.getByText('编辑')).toBeVisible()
+    await expect(page.getByText('编辑', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: '编辑' }).first().click()
 
     await expect(page).toHaveURL(/\/admin\/roles\/role-editor$/)

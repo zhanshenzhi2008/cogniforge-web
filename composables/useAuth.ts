@@ -9,6 +9,7 @@ export interface AuthUser {
   name: string
   avatar_url?: string
   role?: string
+  permissions?: string[]
 }
 
 const TOKEN_KEY = 'token'
@@ -115,12 +116,15 @@ export const useAuth = () => {
       const token = getToken()
       if (!token) return
 
-      const data = await $fetch('/api/v1/auth/me', {
+      const payload = await $fetch<any>('/api/v1/auth/me', {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       })
-      if (data) {
+      const data = (payload && typeof payload === 'object' && payload.data && payload.data.id)
+        ? payload.data
+        : payload
+      if (data?.id) {
         currentUser.value = data
         setAuth(token, data)
       }

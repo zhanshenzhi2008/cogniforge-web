@@ -115,6 +115,15 @@ export async function seedLoggedIn(page: Page, opts: { role?: 'user' | 'admin' }
       email: 'e2e@example.com',
       name: 'E2E User',
       role: userRole,
+      permissions: userRole === 'admin' ? undefined : [
+        'settings:view',
+        'knowledge:create', 'knowledge:edit', 'knowledge:delete', 'document:upload',
+        'workflow:create', 'workflow:edit', 'workflow:execute',
+        'agent:create', 'agent:edit', 'agent:delete',
+        'multiagent:create', 'multiagent:edit', 'multiagent:delete', 'multiagent:execute',
+        'provider:view', 'provider:edit',
+        'tool:view', 'tool:edit',
+      ],
     }))
     localStorage.setItem('cf-locale', 'zh-CN')
   }, role)

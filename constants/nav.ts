@@ -32,7 +32,7 @@ export const APP_PRIMARY_NAV: AppNavItem[] = [
 /** 头像菜单：用量；监控仅 admin */
 export const APP_ACCOUNT_NAV: AppNavItem[] = [
   { key: 'usage', to: '/usage', roles: ['admin', 'user'] },
-  { key: 'monitor', to: '/monitor', roles: ['admin'] },
+  { key: 'monitor', to: '/monitor', roles: ['admin', 'user'] },
 ]
 
 function flattenNav(items: AppNavItem[]): AppNavItem[] {

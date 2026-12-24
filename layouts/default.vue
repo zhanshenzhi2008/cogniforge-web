@@ -140,6 +140,12 @@ const { t, applyFromSettings } = useLocale()
 onMounted(async () => {
   initNavStyle()
   try {
+    const { fetchUser, isLoggedIn } = useAuth()
+    if (isLoggedIn()) await fetchUser()
+  } catch {
+    // keep local session if /auth/me is unavailable
+  }
+  try {
     const { get } = useApi()
     const res = await get<{ language?: string }>('/api/v1/settings')
     if (res.data?.language) applyFromSettings(res.data.language)
@@ -150,7 +156,21 @@ onMounted(async () => {
 
 const mobileOpen = ref(false)
 
-const visibleNav = computed(() => filterNavItems(APP_PRIMARY_NAV, user.value?.role))
+const { hasPermission } = usePermission()
+
+const visibleNav = computed(() => {
+  return filterNavItems(APP_PRIMARY_NAV, user.value?.role)
+    .map((item) => {
+      if (!item.children?.length) return item
+      const children = item.children.filter((child) => {
+        if (child.key === 'models') return hasPermission('provider:view') || hasPermission('provider:edit')
+        if (child.key === 'tools') return hasPermission('tool:view') || hasPermission('tool:edit')
+        return true
+      })
+      return { ...item, children }
+    })
+    .filter(item => item.to || (item.children && item.children.length > 0))
+})
 const activeKey = computed(() => resolveActiveNavKey(route.path))
 
 const displayName = computed(() => user.value?.name || t('nav.userFallback'))
@@ -222,7 +242,12 @@ const mobileNavItems = computed(() => {
   return rows
 })
 
-const accountNavItems = computed(() => filterNavItems(APP_ACCOUNT_NAV, user.value?.role))
+const accountNavItems = computed(() =>
+  filterNavItems(APP_ACCOUNT_NAV, user.value?.role).filter((item) => {
+    if (item.key === 'monitor') return hasPermission('monitor:view')
+    return true
+  }),
+)
 
 const mobileAccountLinks = computed(() => {
   const items = [
@@ -270,6 +295,7 @@ const chromeMenuItems = computed<DropdownMenuItem[][]>(() => [
 
 const userMenuItems = computed<DropdownMenuItem[][]>(() => {
   const isAdmin = user.value?.role === 'admin'
+  const canMonitor = hasPermission('monitor:view')
   const identity: DropdownMenuItem[] = [
     {
       label: displayName.value,
@@ -290,30 +316,33 @@ const userMenuItems = computed<DropdownMenuItem[][]>(() => {
     },
   ]
 
-  const admin: DropdownMenuItem[] = isAdmin
-    ? [
-        {
-          label: t('nav.monitor'),
-          icon: 'i-lucide-activity',
-          to: '/monitor',
-        },
-        {
-          label: t('nav.users'),
-          icon: 'i-lucide-users',
-          to: '/admin/users',
-        },
-        {
-          label: t('nav.roles'),
-          icon: 'i-lucide-shield-check',
-          to: '/admin/roles',
-        },
-        {
-          label: t('nav.quota'),
-          icon: 'i-lucide-gauge',
-          to: '/admin/quota',
-        },
-      ]
-    : []
+  const extra: DropdownMenuItem[] = []
+  if (canMonitor) {
+    extra.push({
+      label: t('nav.monitor'),
+      icon: 'i-lucide-activity',
+      to: '/monitor',
+    })
+  }
+  if (isAdmin) {
+    extra.push(
+      {
+        label: t('nav.users'),
+        icon: 'i-lucide-users',
+        to: '/admin/users',
+      },
+      {
+        label: t('nav.roles'),
+        icon: 'i-lucide-shield-check',
+        to: '/admin/roles',
+      },
+      {
+        label: t('nav.quota'),
+        icon: 'i-lucide-gauge',
+        to: '/admin/quota',
+      },
+    )
+  }
 
   const logout: DropdownMenuItem[] = [
     {
@@ -334,7 +363,7 @@ const userMenuItems = computed<DropdownMenuItem[][]>(() => {
     },
   ]
 
-  return isAdmin ? [identity, primary, admin, logout] : [identity, primary, logout]
+  return extra.length ? [identity, primary, extra, logout] : [identity, primary, logout]
 })
 </script>
 
