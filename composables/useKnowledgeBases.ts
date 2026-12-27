@@ -220,6 +220,13 @@ export interface Document {
   updated_at: string
 }
 
+export interface ArchiveUploadResult {
+  kind: 'archive'
+  imported: number
+  skipped: Array<{ name: string; reason: string }>
+  documents: Document[]
+}
+
 export interface DocumentPreview extends Document {
   content: string
   previewable: boolean
@@ -428,13 +435,13 @@ export const useKnowledgeBases = () => {
     kbId: string,
     file: File,
     opts?: ParseOptions
-  ): Promise<{ data?: Document; error?: string }> => {
+  ): Promise<{ data?: Document | ArchiveUploadResult; error?: string }> => {
     try {
       const formData = new FormData()
       formData.append('file', file)
       appendParseOptions(formData, opts)
 
-      const res = await api.upload<Document>(`/api/v1/knowledge/${kbId}/documents/upload`, formData)
+      const res = await api.upload<Document | ArchiveUploadResult>(`/api/v1/knowledge/${kbId}/documents/upload`, formData)
       if (res.error) return { error: res.error }
       return { data: res.data }
     } catch (err: any) {

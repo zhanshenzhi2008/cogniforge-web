@@ -2142,8 +2142,8 @@ export const M = {
   'kb.openDocsHint': { 'zh-CN': '点击卡片进入文档页', 'en-US': 'Click a card to open documents' },
   'kb.addFile': { 'zh-CN': '添加内容', 'en-US': 'Add content' },
   'kb.uploadModalDesc': {
-    'zh-CN': '支持 PDF/文本/网页，以及音频与视频（只转写音轨）。选数据源、调分段，确认后再上传。',
-    'en-US': 'Supports PDF/text/HTML plus audio and video (audio track ASR only). Pick a source, tune chunking, then confirm.',
+    'zh-CN': '支持 PDF/文本/网页/ZIP，以及音频与视频（只转写音轨）。选数据源、调分段，确认后再上传。',
+    'en-US': 'Supports PDF/text/HTML/ZIP plus audio and video (audio track ASR only). Pick a source, tune chunking, then confirm.',
   },
   'kb.notFound': { 'zh-CN': '找不到这个知识库，可能已被删除。', 'en-US': 'This knowledge base was not found. It may have been deleted.' },
   'kb.empty': { 'zh-CN': '暂无知识库，点击上方按钮创建', 'en-US': 'No knowledge bases yet. Create one above.' },
@@ -2293,6 +2293,10 @@ export const M = {
     'zh-CN': '当前只有网页项，入库时才会抓取，这里无法预览分块。可先加本地文件或自定义文本来预览。',
     'en-US': 'Only web items are queued; content is fetched on upload, so preview is unavailable. Add a local file or custom text to preview.',
   },
+  'kb.previewZipOnly': {
+    'zh-CN': '压缩包会在入库时解开，这里不能预览分块。可再加一个普通文件来预览切法。',
+    'en-US': 'ZIP files are unpacked on upload, so chunk preview is unavailable. Add a regular file to preview splitting.',
+  },
   'kb.uploadItemInvalid': { 'zh-CN': '该项数据不完整，已跳过', 'en-US': 'This item is incomplete and was skipped' },
   'kb.pageOf': { 'zh-CN': '第 {page} / {total} 页', 'en-US': 'Page {page} / {total}' },
   'kb.noDocs': { 'zh-CN': '暂无文档，请点击上方按钮上传', 'en-US': 'No documents yet. Upload above.' },
@@ -2345,7 +2349,7 @@ export const M = {
   'kb.noHits': { 'zh-CN': '未找到相关结果', 'en-US': 'No matching results' },
   'kb.uploadTitle': { 'zh-CN': '上传文档', 'en-US': 'Upload documents' },
   'kb.uploadLabel': { 'zh-CN': '点击或拖拽文件到此处上传', 'en-US': 'Click or drop files here' },
-  'kb.uploadDesc': { 'zh-CN': '支持 PDF、TXT、MD、DOCX、HTML，单个文件不超过 50MB', 'en-US': 'PDF, TXT, MD, DOCX, HTML. Max 50MB each.' },
+  'kb.uploadDesc': { 'zh-CN': '支持 PDF、TXT、MD、DOCX、HTML、ZIP，以及音频和视频。单个文件不超过 50MB', 'en-US': 'PDF, TXT, MD, DOCX, HTML, ZIP, audio, and video. Max 50MB each.' },
   'kb.nextParse': { 'zh-CN': '下一步：分段设置', 'en-US': 'Next: chunk settings' },
   'kb.parseTitle': { 'zh-CN': '分段设置', 'en-US': 'Chunk settings' },
   'kb.parseHint': {
@@ -2480,6 +2484,7 @@ export const M = {
   'kb.needFiles': { 'zh-CN': '请先选择要上传的文件', 'en-US': 'Select files to upload first' },
   'kb.searchFail': { 'zh-CN': '检索失败', 'en-US': 'Search failed' },
   'kb.uploadOk': { 'zh-CN': '成功上传 {n} 个文档', 'en-US': 'Uploaded {n} document(s)' },
+  'kb.uploadOkSkipped': { 'zh-CN': '成功上传 {n} 个文档，跳过 {skip} 个不支持的文件', 'en-US': 'Uploaded {n} document(s), skipped {skip} unsupported file(s)' },
   'kb.uploadPartial': { 'zh-CN': '成功 {ok} 个，失败 {fail} 个', 'en-US': '{ok} uploaded, {fail} failed' },
   'kb.reparseOk': { 'zh-CN': '文档已提交重新解析', 'en-US': 'Reprocess started' },
   'kb.createDesc': { 'zh-CN': '配置新的知识库。', 'en-US': 'Configure a new knowledge base.' },

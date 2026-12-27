@@ -1051,7 +1051,7 @@
               <UFileUpload
                 v-model="uploadFiles"
                 multiple
-                accept=".pdf,.txt,.md,.docx,.html,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.webm,.mov"
+                accept=".pdf,.txt,.md,.docx,.html,.zip,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.webm,.mov"
                 icon="i-lucide-cloud-upload"
                 file-icon="i-lucide-file-text"
                 :file-image="false"
@@ -1248,7 +1248,7 @@
                 {{ t('kb.previewChunks') }}
               </CfButton>
               <span v-if="!previewableItem && uploadItems.length" class="cf-muted">
-                {{ t('kb.previewWebOnly') }}
+                {{ previewUnavailableHint }}
               </span>
               <span v-if="chunkPreviewPhase" class="cf-muted">{{ chunkPreviewPhase }}</span>
               <span v-if="chunkPreview" class="cf-muted">
@@ -1979,10 +1979,17 @@ function addTextItem() {
 
 const previewableItem = computed(() => {
   return (
-    uploadItems.value.find((item) => item.source === 'local' && item.file) ||
+    uploadItems.value.find((item) => item.source === 'local' && item.file && !isZipFile(item.file)) ||
     uploadItems.value.find((item) => item.source === 'text' && item.content) ||
     null
   )
+})
+
+const previewUnavailableHint = computed(() => {
+  const onlyZip = uploadItems.value.length > 0 && uploadItems.value.every(
+    (item) => item.source === 'local' && isZipFile(item.file)
+  )
+  return onlyZip ? t('kb.previewZipOnly') : t('kb.previewWebOnly')
 })
 
 function fileForPreview(item: UploadItem): File | null {
@@ -2650,6 +2657,7 @@ const handleUploadSubmit = async () => {
   uploadLoading.value = true
   let successCount = 0
   let failCount = 0
+  let skippedCount = 0
   const opts = currentParseOptions()
   const kbId = selectedKB.value.id
 
@@ -2686,14 +2694,18 @@ const handleUploadSubmit = async () => {
       failCount++
     } else {
       item.status = 'ok'
-      successCount++
+      successCount += archiveImportedCount(res.data)
+      skippedCount += archiveSkippedCount(res.data)
     }
   }
 
   uploadLoading.value = false
 
   if (failCount === 0) {
-    toast.add({ title: t('kb.uploadOk', { n: successCount }), color: 'success' })
+    const title = skippedCount
+      ? t('kb.uploadOkSkipped', { n: successCount, skip: skippedCount })
+      : t('kb.uploadOk', { n: successCount })
+    toast.add({ title, color: 'success' })
     resetUploadState()
     uploadModalVisible.value = false
   } else {
