@@ -289,9 +289,9 @@ definePageMeta({
 const { listRequestLogs, getUsageStats, listSecurityAudits } = useMonitor()
 const { t, d } = useLocale()
 const { showSecurityLevel } = useSecurityFeatures()
-const { hasPermission } = usePermission()
+const { hasPermission, PERM } = usePermission()
 
-if (import.meta.client && !hasPermission('monitor:view')) {
+if (import.meta.client && !hasPermission(PERM.monitorView)) {
   await navigateTo('/')
 }
 

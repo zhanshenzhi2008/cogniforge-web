@@ -7,7 +7,7 @@
       </div>
       <div class="header-actions">
         <CfViewModeToggle v-model="viewMode" storage-key="cf-workflows-view" />
-        <CfButton v-if="hasPermission('workflow:create')" tone="primary" icon="i-lucide-plus" @click="handleCreate">
+        <CfButton v-if="hasPermission(PERM.workflowCreate)" tone="primary" icon="i-lucide-plus" @click="handleCreate">
           {{ t('flows.new') }}
         </CfButton>
       </div>
@@ -70,14 +70,14 @@
             @click="openCanvas(workflow)"
           />
           <CfButton
-            v-if="hasPermission('workflow:execute')"
+            v-if="hasPermission(PERM.workflowExecute)"
             tone="icon"
             icon="i-lucide-rocket"
             :tip="t('flows.run')"
             @click="handleExecute(workflow)"
           />
           <CfButton
-            v-if="hasPermission('workflow:create')"
+            v-if="hasPermission(PERM.workflowCreate)"
             tone="icon"
             icon="i-lucide-copy"
             :tip="t('flows.clone')"
@@ -85,7 +85,7 @@
             @click="handleClone(workflow)"
           />
           <CfButton
-            v-if="hasPermission('workflow:edit')"
+            v-if="hasPermission(PERM.workflowEdit)"
             tone="icon-danger"
             icon="i-lucide-trash-2"
             :tip="t('common.delete')"
@@ -237,7 +237,7 @@ const CANVAS_SMOKE_ID = '__canvas_smoke__'
 
 const toast = useToast()
 const { t, d } = useLocale()
-const { hasPermission } = usePermission()
+const { hasPermission, PERM } = usePermission()
 const { list, create, remove, clone, execute } = useWorkflows()
 const cloningId = ref('')
 const viewMode = ref<ViewMode>('card')

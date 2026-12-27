@@ -156,15 +156,15 @@ onMounted(async () => {
 
 const mobileOpen = ref(false)
 
-const { hasPermission } = usePermission()
+const { hasPermission, PERM } = usePermission()
 
 const visibleNav = computed(() => {
   return filterNavItems(APP_PRIMARY_NAV, user.value?.role)
     .map((item) => {
       if (!item.children?.length) return item
       const children = item.children.filter((child) => {
-        if (child.key === 'models') return hasPermission('provider:view') || hasPermission('provider:edit')
-        if (child.key === 'tools') return hasPermission('tool:view') || hasPermission('tool:edit')
+        if (child.key === 'models') return hasPermission(PERM.providerView) || hasPermission(PERM.providerEdit)
+        if (child.key === 'tools') return hasPermission(PERM.toolView) || hasPermission(PERM.toolEdit)
         return true
       })
       return { ...item, children }
@@ -244,7 +244,7 @@ const mobileNavItems = computed(() => {
 
 const accountNavItems = computed(() =>
   filterNavItems(APP_ACCOUNT_NAV, user.value?.role).filter((item) => {
-    if (item.key === 'monitor') return hasPermission('monitor:view')
+    if (item.key === 'monitor') return hasPermission(PERM.monitorView)
     return true
   }),
 )
@@ -295,7 +295,7 @@ const chromeMenuItems = computed<DropdownMenuItem[][]>(() => [
 
 const userMenuItems = computed<DropdownMenuItem[][]>(() => {
   const isAdmin = user.value?.role === 'admin'
-  const canMonitor = hasPermission('monitor:view')
+  const canMonitor = hasPermission(PERM.monitorView)
   const identity: DropdownMenuItem[] = [
     {
       label: displayName.value,

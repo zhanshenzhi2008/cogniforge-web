@@ -7,7 +7,7 @@
       </div>
       <div class="header-actions">
         <CfViewModeToggle v-model="viewMode" storage-key="cf-kb-view" />
-        <CfButton v-if="hasPermission('knowledge:create')" tone="primary" icon="i-lucide-plus" @click="handleCreate">
+        <CfButton v-if="hasPermission(PERM.knowledgeCreate)" tone="primary" icon="i-lucide-plus" @click="handleCreate">
           {{ t('kb.new') }}
         </CfButton>
       </div>
@@ -71,14 +71,14 @@
             @click="openKnowledge(kb)"
           />
           <CfButton
-            v-if="isOwnedKB(kb) && hasPermission('knowledge:edit')"
+            v-if="isOwnedKB(kb) && hasPermission(PERM.knowledgeEdit)"
             tone="icon-accent"
             icon="i-lucide-pencil"
             :tip="t('common.edit')"
             @click="handleEdit(kb)"
           />
           <CfButton
-            v-if="isOwnedKB(kb) && hasPermission('knowledge:delete')"
+            v-if="isOwnedKB(kb) && hasPermission(PERM.knowledgeDelete)"
             tone="icon-danger"
             icon="i-lucide-trash-2"
             :tip="t('common.delete')"
@@ -155,14 +155,14 @@
                     @click="openKnowledge(kb)"
                   />
                   <CfButton
-                    v-if="isOwnedKB(kb) && hasPermission('knowledge:edit')"
+                    v-if="isOwnedKB(kb) && hasPermission(PERM.knowledgeEdit)"
                     tone="icon-accent"
                     icon="i-lucide-pencil"
                     :tip="t('common.edit')"
                     @click="handleEdit(kb)"
                   />
                   <CfButton
-                    v-if="isOwnedKB(kb) && hasPermission('knowledge:delete')"
+                    v-if="isOwnedKB(kb) && hasPermission(PERM.knowledgeDelete)"
                     tone="icon-danger"
                     icon="i-lucide-trash-2"
                     :tip="t('common.delete')"
@@ -365,7 +365,7 @@ definePageMeta({
 const toast = useToast()
 const { t, d } = useLocale()
 const { currentUser } = useAuth()
-const { hasPermission } = usePermission()
+const { hasPermission, PERM } = usePermission()
 const {
   listKBs,
   createKB,

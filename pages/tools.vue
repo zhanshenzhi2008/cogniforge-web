@@ -7,7 +7,7 @@
       </div>
       <div class="header-actions">
         <CfViewModeToggle v-model="viewMode" storage-key="cf-tools-view" />
-        <CfButton v-if="hasPermission('tool:edit')" tone="primary" icon="i-lucide-plus" @click="handleCreate">
+        <CfButton v-if="hasPermission(PERM.toolEdit)" tone="primary" icon="i-lucide-plus" @click="handleCreate">
           {{ t('tools.new') }}
         </CfButton>
       </div>
@@ -341,7 +341,7 @@ definePageMeta({ layout: 'default' })
 
 const toast = useToast()
 const { t } = useLocale()
-const { hasPermission } = usePermission()
+const { hasPermission, PERM } = usePermission()
 const { list, listTools, refreshTools, create, update, remove } = useMcpServers()
 
 type FilterId = 'all' | 'built-in' | 'http'

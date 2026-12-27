@@ -7,7 +7,7 @@
       </div>
       <div class="header-actions">
         <CfViewModeToggle v-model="viewMode" storage-key="cf-agents-view" />
-        <CfButton v-if="hasPermission('agent:create')" tone="primary" icon="i-lucide-plus" @click="goCreate">
+        <CfButton v-if="hasPermission(PERM.agentCreate)" tone="primary" icon="i-lucide-plus" @click="goCreate">
           {{ t('agents.new') }}
         </CfButton>
       </div>
@@ -43,7 +43,7 @@
     <div v-else-if="agents.length === 0" class="cf-panel">
       <CfEmptyState :icon="CF_ICONS.agent" :message="t('agents.empty')">
         <template #action>
-          <CfButton v-if="hasPermission('agent:create')" tone="primary" icon="i-lucide-plus" @click="goCreate">
+          <CfButton v-if="hasPermission(PERM.agentCreate)" tone="primary" icon="i-lucide-plus" @click="goCreate">
             {{ t('agents.new') }}
           </CfButton>
         </template>
@@ -186,7 +186,7 @@ definePageMeta({
 const router = useRouter()
 const toast = useToast()
 const { t, d } = useLocale()
-const { hasPermission } = usePermission()
+const { hasPermission, PERM } = usePermission()
 const { list, remove } = useAgents()
 
 const loading = ref(false)
