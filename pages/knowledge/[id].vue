@@ -400,199 +400,90 @@
               <section class="settings-section" :inert="!isKBOwner || undefined">
                 <h3 class="settings-section__title">{{ t('kb.settingsSearchMode') }}</h3>
                 <p class="settings-section__desc">{{ t('kb.settingsSearchModeDesc') }}</p>
-                <div class="search-mode-list" role="radiogroup" :aria-label="t('kb.settingsSearchMode')">
+                <div class="search-mode-picks" role="radiogroup" :aria-label="t('kb.settingsSearchMode')">
                   <label
-                    class="search-mode-card"
-                    :class="{ 'search-mode-card--on': settingsForm.search_mode === 'semantic' }"
+                    v-for="mode in searchModeOptions"
+                    :key="`settings-${mode}`"
+                    class="search-mode-pick"
+                    :class="{ 'search-mode-pick--on': settingsForm.search_mode === mode }"
                   >
                     <input
                       v-model="settingsForm.search_mode"
-                      class="search-mode-card__radio"
+                      class="search-mode-pick__radio"
                       type="radio"
                       name="kb-search-mode"
-                      value="semantic"
+                      :value="mode"
                     >
-                    <div class="search-mode-card__body">
-                      <div class="search-mode-card__head">
-                        <span class="search-mode-card__title">{{ t('kb.searchModeSemantic') }}</span>
-                        <span class="search-mode-card__hint">{{ t('kb.searchModeSemanticDesc') }}</span>
-                      </div>
-                      <div class="search-mode-card__params" @click.stop>
-                        <div class="search-mode-card__param">
-                          <span class="search-mode-card__param-label">{{ t('kb.ragTopK') }}</span>
-                          <UInput
-                            v-model.number="settingsForm.rag_top_k_semantic"
-                            type="number"
-                            :min="1"
-                            :max="20"
-                            size="sm"
-                          />
-                        </div>
-                        <div class="search-mode-card__param">
-                          <span class="search-mode-card__param-label">{{ t('kb.ragMinScore') }}</span>
-                          <UInput
-                            v-model.number="settingsForm.rag_min_score_semantic"
-                            type="number"
-                            :min="0"
-                            :max="1"
-                            :step="0.05"
-                            size="sm"
-                          />
-                        </div>
-                      </div>
-                      <div class="search-mode-card__rerank" @click.stop>
-                        <span>{{ t('kb.rerankEnable') }}</span>
-                        <USwitch v-model="settingsForm.rerank_semantic" size="sm" />
-                      </div>
-                      <div v-if="settingsForm.rerank_semantic" class="search-mode-card__rerank-model" @click.stop>
-                        <span class="search-mode-card__param-label">{{ t('kb.rerankModel') }}</span>
-                        <USelect
-                          v-model="settingsForm.rerank_provider_semantic"
-                          :items="rerankProviderOptions"
-                          value-key="value"
-                          :placeholder="rerankSelectPlaceholder"
-                          class="w-full"
-                          :disabled="!rerankProviderOptions.length"
-                        />
-                      </div>
-                    </div>
+                    <span class="search-mode-pick__title">
+                      <UIcon :name="searchModeIcon(mode)" class="size-3.5" />
+                      {{ searchModeLabel(mode) }}
+                    </span>
+                    <span class="search-mode-pick__hint">{{ searchModeHint(mode) }}</span>
                   </label>
-                  <label
-                    class="search-mode-card"
-                    :class="{ 'search-mode-card--on': settingsForm.search_mode === 'keyword' }"
-                  >
-                    <input
-                      v-model="settingsForm.search_mode"
-                      class="search-mode-card__radio"
-                      type="radio"
-                      name="kb-search-mode"
-                      value="keyword"
+                </div>
+                <div class="search-mode-params">
+                  <div class="search-mode-params__row">
+                    <div class="search-mode-card__param">
+                      <span class="search-mode-card__param-label">{{ t('kb.ragTopK') }}</span>
+                      <UInput
+                        v-model.number="settingsModeTopK"
+                        type="number"
+                        :min="1"
+                        :max="20"
+                        size="sm"
+                      />
+                    </div>
+                    <div class="search-mode-card__param">
+                      <span class="search-mode-card__param-label">{{ t('kb.ragMinScore') }}</span>
+                      <UInput
+                        v-model.number="settingsModeMinScore"
+                        type="number"
+                        :min="0"
+                        :max="1"
+                        :step="0.05"
+                        size="sm"
+                      />
+                    </div>
+                  </div>
+                  <div v-if="settingsForm.search_mode === 'hybrid'" class="hybrid-weight">
+                    <div
+                      class="hybrid-weight__track"
+                      :style="{ '--semantic-pct': `${Math.round(settingsForm.hybrid_semantic_weight * 100)}%` }"
                     >
-                    <div class="search-mode-card__body">
-                      <div class="search-mode-card__head">
-                        <span class="search-mode-card__title">{{ t('kb.searchModeKeyword') }}</span>
-                        <span class="search-mode-card__hint">{{ t('kb.searchModeKeywordDesc') }}</span>
-                      </div>
-                      <div class="search-mode-card__params" @click.stop>
-                        <div class="search-mode-card__param">
-                          <span class="search-mode-card__param-label">{{ t('kb.ragTopK') }}</span>
-                          <UInput
-                            v-model.number="settingsForm.rag_top_k_keyword"
-                            type="number"
-                            :min="1"
-                            :max="20"
-                            size="sm"
-                          />
-                        </div>
-                        <div class="search-mode-card__param">
-                          <span class="search-mode-card__param-label">{{ t('kb.ragMinScore') }}</span>
-                          <UInput
-                            v-model.number="settingsForm.rag_min_score_keyword"
-                            type="number"
-                            :min="0"
-                            :max="1"
-                            :step="0.05"
-                            size="sm"
-                          />
-                        </div>
-                      </div>
-                      <div class="search-mode-card__rerank" @click.stop>
-                        <span>{{ t('kb.rerankEnable') }}</span>
-                        <USwitch v-model="settingsForm.rerank_keyword" size="sm" />
-                      </div>
-                      <div v-if="settingsForm.rerank_keyword" class="search-mode-card__rerank-model" @click.stop>
-                        <span class="search-mode-card__param-label">{{ t('kb.rerankModel') }}</span>
-                        <USelect
-                          v-model="settingsForm.rerank_provider_keyword"
-                          :items="rerankProviderOptions"
-                          value-key="value"
-                          :placeholder="rerankSelectPlaceholder"
-                          class="w-full"
-                          :disabled="!rerankProviderOptions.length"
-                        />
-                      </div>
+                      <input
+                        v-model.number="settingsForm.hybrid_semantic_weight"
+                        class="hybrid-weight__range"
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        :aria-label="t('kb.hybridWeight')"
+                      >
                     </div>
-                  </label>
-                  <label
-                    class="search-mode-card"
-                    :class="{ 'search-mode-card--on': settingsForm.search_mode === 'hybrid' }"
-                  >
-                    <input
-                      v-model="settingsForm.search_mode"
-                      class="search-mode-card__radio"
-                      type="radio"
-                      name="kb-search-mode"
-                      value="hybrid"
-                    >
-                    <div class="search-mode-card__body">
-                      <div class="search-mode-card__head">
-                        <span class="search-mode-card__title">{{ t('kb.searchModeHybrid') }}</span>
-                        <span class="search-mode-card__hint">{{ t('kb.searchModeHybridDesc') }}</span>
-                      </div>
-                      <div class="search-mode-card__params" @click.stop>
-                        <div class="search-mode-card__param">
-                          <span class="search-mode-card__param-label">{{ t('kb.ragTopK') }}</span>
-                          <UInput
-                            v-model.number="settingsForm.rag_top_k_hybrid"
-                            type="number"
-                            :min="1"
-                            :max="20"
-                            size="sm"
-                          />
-                        </div>
-                        <div class="search-mode-card__param">
-                          <span class="search-mode-card__param-label">{{ t('kb.ragMinScore') }}</span>
-                          <UInput
-                            v-model.number="settingsForm.rag_min_score_hybrid"
-                            type="number"
-                            :min="0"
-                            :max="1"
-                            :step="0.05"
-                            size="sm"
-                          />
-                        </div>
-                      </div>
-                      <div class="hybrid-weight" @click.stop>
-                        <div
-                          class="hybrid-weight__track"
-                          :style="{ '--semantic-pct': `${Math.round(settingsForm.hybrid_semantic_weight * 100)}%` }"
-                        >
-                          <input
-                            v-model.number="settingsForm.hybrid_semantic_weight"
-                            class="hybrid-weight__range"
-                            type="range"
-                            min="0"
-                            max="1"
-                            step="0.05"
-                            :aria-label="t('kb.hybridWeight')"
-                          >
-                        </div>
-                        <div class="hybrid-weight__labels">
-                          <span class="hybrid-weight__semantic">
-                            {{ t('kb.hybridWeightSemantic') }} {{ formatHybridWeight(settingsForm.hybrid_semantic_weight) }}
-                          </span>
-                          <span class="hybrid-weight__keyword">
-                            {{ formatHybridWeight(1 - settingsForm.hybrid_semantic_weight) }} {{ t('kb.hybridWeightKeyword') }}
-                          </span>
-                        </div>
-                      </div>
-                      <div class="search-mode-card__rerank" @click.stop>
-                        <span>{{ t('kb.rerankEnable') }}</span>
-                        <USwitch v-model="settingsForm.rerank_hybrid" size="sm" />
-                      </div>
-                      <div v-if="settingsForm.rerank_hybrid" class="search-mode-card__rerank-model" @click.stop>
-                        <span class="search-mode-card__param-label">{{ t('kb.rerankModel') }}</span>
-                        <USelect
-                          v-model="settingsForm.rerank_provider_hybrid"
-                          :items="rerankProviderOptions"
-                          value-key="value"
-                          :placeholder="rerankSelectPlaceholder"
-                          class="w-full"
-                          :disabled="!rerankProviderOptions.length"
-                        />
-                      </div>
+                    <div class="hybrid-weight__labels">
+                      <span class="hybrid-weight__semantic">
+                        {{ t('kb.hybridWeightSemantic') }} {{ formatHybridWeight(settingsForm.hybrid_semantic_weight) }}
+                      </span>
+                      <span class="hybrid-weight__keyword">
+                        {{ formatHybridWeight(1 - settingsForm.hybrid_semantic_weight) }} {{ t('kb.hybridWeightKeyword') }}
+                      </span>
                     </div>
-                  </label>
+                  </div>
+                  <div class="search-mode-params__rerank">
+                    <span>{{ t('kb.rerankEnable') }}</span>
+                    <USwitch v-model="settingsModeRerank" size="sm" />
+                  </div>
+                  <div v-if="settingsModeRerank" class="search-mode-card__rerank-model">
+                    <span class="search-mode-card__param-label">{{ t('kb.rerankModel') }}</span>
+                    <USelect
+                      v-model="settingsModeRerankProvider"
+                      :items="rerankProviderOptions"
+                      value-key="value"
+                      :placeholder="rerankSelectPlaceholder"
+                      class="w-full"
+                      :disabled="!rerankProviderOptions.length"
+                    />
+                  </div>
                 </div>
               </section>
 
@@ -718,196 +609,84 @@
         <div class="search-settings">
           <section class="settings-section">
             <h3 class="settings-section__title">{{ t('kb.settingsSearchMode') }}</h3>
-            <div class="search-mode-list" role="radiogroup" :aria-label="t('kb.settingsSearchMode')">
+            <div class="search-mode-picks" role="radiogroup" :aria-label="t('kb.settingsSearchMode')">
               <label
-                class="search-mode-card"
-                :class="{ 'search-mode-card--on': searchDraft.mode === 'semantic' }"
+                v-for="mode in searchModeOptions"
+                :key="`draft-${mode}`"
+                class="search-mode-pick"
+                :class="{ 'search-mode-pick--on': searchDraft.mode === mode }"
               >
                 <input
                   v-model="searchDraft.mode"
-                  class="search-mode-card__radio"
+                  class="search-mode-pick__radio"
                   type="radio"
                   name="kb-search-test-mode"
-                  value="semantic"
+                  :value="mode"
                 >
-                <div class="search-mode-card__body">
-                  <div class="search-mode-card__head">
-                    <span class="search-mode-card__title">
-                      <UIcon :name="searchModeIcon('semantic')" class="size-4" />
-                      {{ t('kb.searchModeSemantic') }}
-                    </span>
-                    <span class="search-mode-card__hint">{{ t('kb.searchModeSemanticDesc') }}</span>
-                  </div>
-                  <template v-if="searchDraft.mode === 'semantic'">
-                    <div class="search-mode-card__params" @click.stop>
-                      <div class="search-mode-card__param">
-                        <span class="search-mode-card__param-label">{{ t('kb.ragTopK') }}</span>
-                        <UInput v-model.number="searchDraft.top_k_semantic" type="number" :min="1" :max="20" size="sm" />
-                      </div>
-                      <div class="search-mode-card__param">
-                        <span class="search-mode-card__param-label">{{ t('kb.ragMinScore') }}</span>
-                        <UInput
-                          v-model.number="searchDraft.min_score_semantic"
-                          type="number"
-                          :min="0"
-                          :max="1"
-                          :step="0.05"
-                          size="sm"
-                        />
-                      </div>
-                    </div>
-                    <div class="search-mode-card__rerank" @click.stop>
-                      <span>{{ t('kb.rerankEnable') }}</span>
-                      <USwitch v-model="searchDraft.rerank" size="sm" />
-                    </div>
-                    <div v-if="searchDraft.rerank" class="search-mode-card__rerank-model" @click.stop>
-                      <span class="search-mode-card__param-label">{{ t('kb.rerankModel') }}</span>
-                      <USelect
-                        v-model="searchDraft.rerank_provider_id"
-                        :items="rerankProviderOptions"
-                        value-key="value"
-                        :placeholder="rerankSelectPlaceholder"
-                        class="w-full"
-                        :disabled="!rerankProviderOptions.length"
-                      />
-                    </div>
-                  </template>
-                </div>
+                <span class="search-mode-pick__title">
+                  <UIcon :name="searchModeIcon(mode)" class="size-3.5" />
+                  {{ searchModeLabel(mode) }}
+                </span>
+                <span class="search-mode-pick__hint">{{ searchModeHint(mode) }}</span>
               </label>
-              <label
-                class="search-mode-card"
-                :class="{ 'search-mode-card--on': searchDraft.mode === 'keyword' }"
-              >
-                <input
-                  v-model="searchDraft.mode"
-                  class="search-mode-card__radio"
-                  type="radio"
-                  name="kb-search-test-mode"
-                  value="keyword"
+            </div>
+            <div class="search-mode-params">
+              <div class="search-mode-params__row">
+                <div class="search-mode-card__param">
+                  <span class="search-mode-card__param-label">{{ t('kb.ragTopK') }}</span>
+                  <UInput v-model.number="searchDraftTopK" type="number" :min="1" :max="20" size="sm" />
+                </div>
+                <div class="search-mode-card__param">
+                  <span class="search-mode-card__param-label">{{ t('kb.ragMinScore') }}</span>
+                  <UInput
+                    v-model.number="searchDraftMinScore"
+                    type="number"
+                    :min="0"
+                    :max="1"
+                    :step="0.05"
+                    size="sm"
+                  />
+                </div>
+              </div>
+              <div v-if="searchDraft.mode === 'hybrid'" class="hybrid-weight">
+                <div
+                  class="hybrid-weight__track"
+                  :style="{ '--semantic-pct': `${Math.round(searchDraft.hybrid_semantic_weight * 100)}%` }"
                 >
-                <div class="search-mode-card__body">
-                  <div class="search-mode-card__head">
-                    <span class="search-mode-card__title">
-                      <UIcon :name="searchModeIcon('keyword')" class="size-4" />
-                      {{ t('kb.searchModeKeyword') }}
-                    </span>
-                    <span class="search-mode-card__hint">{{ t('kb.searchModeKeywordDesc') }}</span>
-                  </div>
-                  <template v-if="searchDraft.mode === 'keyword'">
-                    <div class="search-mode-card__params" @click.stop>
-                      <div class="search-mode-card__param">
-                        <span class="search-mode-card__param-label">{{ t('kb.ragTopK') }}</span>
-                        <UInput v-model.number="searchDraft.top_k_keyword" type="number" :min="1" :max="20" size="sm" />
-                      </div>
-                      <div class="search-mode-card__param">
-                        <span class="search-mode-card__param-label">{{ t('kb.ragMinScore') }}</span>
-                        <UInput
-                          v-model.number="searchDraft.min_score_keyword"
-                          type="number"
-                          :min="0"
-                          :max="1"
-                          :step="0.05"
-                          size="sm"
-                        />
-                      </div>
-                    </div>
-                    <div class="search-mode-card__rerank" @click.stop>
-                      <span>{{ t('kb.rerankEnable') }}</span>
-                      <USwitch v-model="searchDraft.rerank" size="sm" />
-                    </div>
-                    <div v-if="searchDraft.rerank" class="search-mode-card__rerank-model" @click.stop>
-                      <span class="search-mode-card__param-label">{{ t('kb.rerankModel') }}</span>
-                      <USelect
-                        v-model="searchDraft.rerank_provider_id"
-                        :items="rerankProviderOptions"
-                        value-key="value"
-                        :placeholder="rerankSelectPlaceholder"
-                        class="w-full"
-                        :disabled="!rerankProviderOptions.length"
-                      />
-                    </div>
-                  </template>
+                  <input
+                    v-model.number="searchDraft.hybrid_semantic_weight"
+                    class="hybrid-weight__range"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    :aria-label="t('kb.hybridWeight')"
+                  >
                 </div>
-              </label>
-              <label
-                class="search-mode-card"
-                :class="{ 'search-mode-card--on': searchDraft.mode === 'hybrid' }"
-              >
-                <input
-                  v-model="searchDraft.mode"
-                  class="search-mode-card__radio"
-                  type="radio"
-                  name="kb-search-test-mode"
-                  value="hybrid"
-                >
-                <div class="search-mode-card__body">
-                  <div class="search-mode-card__head">
-                    <span class="search-mode-card__title">
-                      <UIcon :name="searchModeIcon('hybrid')" class="size-4" />
-                      {{ t('kb.searchModeHybrid') }}
-                    </span>
-                    <span class="search-mode-card__hint">{{ t('kb.searchModeHybridDesc') }}</span>
-                  </div>
-                  <template v-if="searchDraft.mode === 'hybrid'">
-                    <div class="search-mode-card__params" @click.stop>
-                      <div class="search-mode-card__param">
-                        <span class="search-mode-card__param-label">{{ t('kb.ragTopK') }}</span>
-                        <UInput v-model.number="searchDraft.top_k_hybrid" type="number" :min="1" :max="20" size="sm" />
-                      </div>
-                      <div class="search-mode-card__param">
-                        <span class="search-mode-card__param-label">{{ t('kb.ragMinScore') }}</span>
-                        <UInput
-                          v-model.number="searchDraft.min_score_hybrid"
-                          type="number"
-                          :min="0"
-                          :max="1"
-                          :step="0.05"
-                          size="sm"
-                        />
-                      </div>
-                    </div>
-                    <div class="hybrid-weight" @click.stop>
-                      <div
-                        class="hybrid-weight__track"
-                        :style="{ '--semantic-pct': `${Math.round(searchDraft.hybrid_semantic_weight * 100)}%` }"
-                      >
-                        <input
-                          v-model.number="searchDraft.hybrid_semantic_weight"
-                          class="hybrid-weight__range"
-                          type="range"
-                          min="0"
-                          max="1"
-                          step="0.05"
-                          :aria-label="t('kb.hybridWeight')"
-                        >
-                      </div>
-                      <div class="hybrid-weight__labels">
-                        <span class="hybrid-weight__semantic">
-                          {{ t('kb.hybridWeightSemantic') }} {{ formatHybridWeight(searchDraft.hybrid_semantic_weight) }}
-                        </span>
-                        <span class="hybrid-weight__keyword">
-                          {{ formatHybridWeight(1 - searchDraft.hybrid_semantic_weight) }} {{ t('kb.hybridWeightKeyword') }}
-                        </span>
-                      </div>
-                    </div>
-                    <div class="search-mode-card__rerank" @click.stop>
-                      <span>{{ t('kb.rerankEnable') }}</span>
-                      <USwitch v-model="searchDraft.rerank" size="sm" />
-                    </div>
-                    <div v-if="searchDraft.rerank" class="search-mode-card__rerank-model" @click.stop>
-                      <span class="search-mode-card__param-label">{{ t('kb.rerankModel') }}</span>
-                      <USelect
-                        v-model="searchDraft.rerank_provider_id"
-                        :items="rerankProviderOptions"
-                        value-key="value"
-                        :placeholder="rerankSelectPlaceholder"
-                        class="w-full"
-                        :disabled="!rerankProviderOptions.length"
-                      />
-                    </div>
-                  </template>
+                <div class="hybrid-weight__labels">
+                  <span class="hybrid-weight__semantic">
+                    {{ t('kb.hybridWeightSemantic') }} {{ formatHybridWeight(searchDraft.hybrid_semantic_weight) }}
+                  </span>
+                  <span class="hybrid-weight__keyword">
+                    {{ formatHybridWeight(1 - searchDraft.hybrid_semantic_weight) }} {{ t('kb.hybridWeightKeyword') }}
+                  </span>
                 </div>
-              </label>
+              </div>
+              <div class="search-mode-params__rerank">
+                <span>{{ t('kb.rerankEnable') }}</span>
+                <USwitch v-model="searchDraft.rerank" size="sm" />
+              </div>
+              <div v-if="searchDraft.rerank" class="search-mode-card__rerank-model">
+                <span class="search-mode-card__param-label">{{ t('kb.rerankModel') }}</span>
+                <USelect
+                  v-model="searchDraft.rerank_provider_id"
+                  :items="rerankProviderOptions"
+                  value-key="value"
+                  :placeholder="rerankSelectPlaceholder"
+                  class="w-full"
+                  :disabled="!rerankProviderOptions.length"
+                />
+              </div>
             </div>
           </section>
           <section class="settings-section">
@@ -2232,6 +2011,32 @@ const searchDraft = reactive({
   ignore_validity: false,
 })
 
+const searchDraftTopK = computed({
+  get() {
+    if (searchDraft.mode === 'keyword') return searchDraft.top_k_keyword
+    if (searchDraft.mode === 'hybrid') return searchDraft.top_k_hybrid
+    return searchDraft.top_k_semantic
+  },
+  set(v: number) {
+    if (searchDraft.mode === 'keyword') searchDraft.top_k_keyword = v
+    else if (searchDraft.mode === 'hybrid') searchDraft.top_k_hybrid = v
+    else searchDraft.top_k_semantic = v
+  },
+})
+
+const searchDraftMinScore = computed({
+  get() {
+    if (searchDraft.mode === 'keyword') return searchDraft.min_score_keyword
+    if (searchDraft.mode === 'hybrid') return searchDraft.min_score_hybrid
+    return searchDraft.min_score_semantic
+  },
+  set(v: number) {
+    if (searchDraft.mode === 'keyword') searchDraft.min_score_keyword = v
+    else if (searchDraft.mode === 'hybrid') searchDraft.min_score_hybrid = v
+    else searchDraft.min_score_semantic = v
+  },
+})
+
 const searchDebugFlagsLabel = computed(() => {
   const parts: string[] = []
   if (searchIncludeDrafts.value) parts.push(t('kb.includeDraftsShort'))
@@ -2239,10 +2044,18 @@ const searchDebugFlagsLabel = computed(() => {
   return parts.join(' · ')
 })
 
+const searchModeOptions = ['semantic', 'keyword', 'hybrid'] as const
+
 function searchModeLabel(mode: string) {
   if (mode === 'keyword') return t('kb.searchModeKeyword')
   if (mode === 'hybrid') return t('kb.searchModeHybrid')
   return t('kb.searchModeSemantic')
+}
+
+function searchModeHint(mode: string) {
+  if (mode === 'keyword') return t('kb.searchModeKeywordDesc')
+  if (mode === 'hybrid') return t('kb.searchModeHybridDesc')
+  return t('kb.searchModeSemanticDesc')
 }
 
 function searchModeIcon(mode: string) {
@@ -2402,6 +2215,66 @@ const settingsForm = reactive({
   hybrid_semantic_weight: 0.7,
   effective_local: '',
   expire_local: '',
+})
+
+const settingsModeTopK = computed({
+  get() {
+    const mode = normalizeSearchMode(settingsForm.search_mode)
+    if (mode === 'keyword') return settingsForm.rag_top_k_keyword
+    if (mode === 'hybrid') return settingsForm.rag_top_k_hybrid
+    return settingsForm.rag_top_k_semantic
+  },
+  set(v: number) {
+    const mode = normalizeSearchMode(settingsForm.search_mode)
+    if (mode === 'keyword') settingsForm.rag_top_k_keyword = v
+    else if (mode === 'hybrid') settingsForm.rag_top_k_hybrid = v
+    else settingsForm.rag_top_k_semantic = v
+  },
+})
+
+const settingsModeMinScore = computed({
+  get() {
+    const mode = normalizeSearchMode(settingsForm.search_mode)
+    if (mode === 'keyword') return settingsForm.rag_min_score_keyword
+    if (mode === 'hybrid') return settingsForm.rag_min_score_hybrid
+    return settingsForm.rag_min_score_semantic
+  },
+  set(v: number) {
+    const mode = normalizeSearchMode(settingsForm.search_mode)
+    if (mode === 'keyword') settingsForm.rag_min_score_keyword = v
+    else if (mode === 'hybrid') settingsForm.rag_min_score_hybrid = v
+    else settingsForm.rag_min_score_semantic = v
+  },
+})
+
+const settingsModeRerank = computed({
+  get() {
+    const mode = normalizeSearchMode(settingsForm.search_mode)
+    if (mode === 'keyword') return settingsForm.rerank_keyword
+    if (mode === 'hybrid') return settingsForm.rerank_hybrid
+    return settingsForm.rerank_semantic
+  },
+  set(v: boolean) {
+    const mode = normalizeSearchMode(settingsForm.search_mode)
+    if (mode === 'keyword') settingsForm.rerank_keyword = v
+    else if (mode === 'hybrid') settingsForm.rerank_hybrid = v
+    else settingsForm.rerank_semantic = v
+  },
+})
+
+const settingsModeRerankProvider = computed({
+  get() {
+    const mode = normalizeSearchMode(settingsForm.search_mode)
+    if (mode === 'keyword') return settingsForm.rerank_provider_keyword
+    if (mode === 'hybrid') return settingsForm.rerank_provider_hybrid
+    return settingsForm.rerank_provider_semantic
+  },
+  set(v: string) {
+    const mode = normalizeSearchMode(settingsForm.search_mode)
+    if (mode === 'keyword') settingsForm.rerank_provider_keyword = v
+    else if (mode === 'hybrid') settingsForm.rerank_provider_hybrid = v
+    else settingsForm.rerank_provider_semantic = v
+  },
 })
 
 function normalizeSearchMode(mode?: string) {
@@ -4135,6 +4008,103 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.search-mode-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.search-mode-pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--cf-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--cf-ink) 2%, transparent);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.search-mode-pick:hover {
+  border-color: color-mix(in srgb, var(--cf-accent, #0f9f8a) 40%, var(--cf-line));
+}
+
+.search-mode-pick--on {
+  border-color: var(--cf-accent, #0f9f8a);
+  background: color-mix(in srgb, var(--cf-accent, #0f9f8a) 8%, transparent);
+}
+
+.search-mode-pick__radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.search-mode-pick__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cf-ink);
+}
+
+.search-mode-pick__hint {
+  font-size: 0.75rem;
+  color: var(--cf-ink-soft);
+  line-height: 1.35;
+}
+
+.search-mode-params {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--cf-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--cf-ink) 2%, transparent);
+}
+
+.search-mode-params__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.search-mode-params__rerank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8125rem;
+  color: var(--cf-ink);
+}
+
+.search-settings .search-mode-picks {
+  grid-template-columns: 1fr;
+}
+
+.search-settings .search-mode-pick {
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 7px 10px;
+}
+
+@media (max-width: 720px) {
+  .search-mode-picks {
+    grid-template-columns: 1fr;
+  }
 }
 
 .search-mode-card {
