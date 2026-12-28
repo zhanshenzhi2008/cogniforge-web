@@ -331,3 +331,32 @@ async function stubSpeech(page: Page) {
   })
 }
 
+test.describe('playground composer model', () => {
+  test('model picker sits left of attach image; edit opens params; topbar has no 参数', async ({ page }) => {
+    await seedLoggedIn(page)
+    await mockBackend(page, { quota: 'ok' })
+    await page.goto('/playground')
+    await expect(page.getByText('AI 对话')).toBeVisible()
+
+    await expect(page.getByRole('button', { name: '参数', exact: true })).toHaveCount(0)
+
+    const model = page.locator('.composer-model-select')
+    const image = page.getByRole('button', { name: '添加图片' })
+    const edit = page.getByRole('button', { name: '对话参数' })
+    await expect(model).toBeVisible()
+    await expect(model).toContainText('deepseek-chat')
+    await expect(edit).toBeVisible()
+    await expect(image).toBeVisible()
+
+    const modelBox = await model.boundingBox()
+    const editBox = await edit.boundingBox()
+    const imageBox = await image.boundingBox()
+    expect(modelBox && editBox && imageBox).toBeTruthy()
+    expect(modelBox!.x).toBeLessThan(editBox!.x)
+    expect(editBox!.x).toBeLessThan(imageBox!.x)
+
+    await edit.click()
+    await expect(page.getByRole('heading', { name: '对话参数' })).toBeVisible()
+  })
+})
+

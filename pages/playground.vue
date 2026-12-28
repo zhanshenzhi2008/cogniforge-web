@@ -60,13 +60,6 @@
             >
               {{ t('play.history') }}
             </CfButton>
-            <CfButton
-              tone="secondary"
-              icon="i-lucide-sliders-horizontal"
-              @click="configOpen = true"
-            >
-              {{ t('play.params') }}
-            </CfButton>
           </div>
         </div>
 
@@ -268,6 +261,23 @@
           </template>
 
           <template #composer-actions>
+            <div class="composer-model">
+              <USelect
+                v-model="selectedModel"
+                :items="modelOptions"
+                :placeholder="t('play.pickModel')"
+                value-key="value"
+                size="sm"
+                class="composer-model-select"
+                :disabled="!modelOptions.length"
+              />
+              <CfButton
+                tone="icon"
+                icon="i-lucide-pencil"
+                :tip="t('play.editParams')"
+                @click="configOpen = true"
+              />
+            </div>
             <input
               ref="imageInput"
               type="file"
@@ -2008,6 +2018,30 @@ watch(sidebarCollapsed, (collapsed) => {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+.composer-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: min(260px, 52vw);
+}
+
+.composer-model-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.composer-model-select :deep(button) {
+  max-width: 100%;
+}
+
+.composer-model-select :deep([data-slot='value']),
+.composer-model-select :deep([data-slot='placeholder']) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sr-only {
