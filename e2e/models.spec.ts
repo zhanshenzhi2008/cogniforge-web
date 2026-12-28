@@ -105,32 +105,30 @@ test.describe('models form', () => {
     await expect(page.locator('.default-group').nth(0).locator('.default-picker-label')).toHaveText(['对话', '视觉'])
     await expect(page.locator('.default-group').nth(1).locator('.default-picker-label')).toHaveText(['向量', 'Rerank'])
     await expect(page.locator('.default-group').nth(2).locator('.default-picker-label')).toHaveText(['语音转写'])
+    await expect(page.locator('.default-picker-select')).toHaveCount(5)
     await expect(page.getByRole('button', { name: '添加抓取工具' })).toHaveCount(0)
     await expect(page.locator('.tools-section')).toHaveCount(0)
     await page.getByRole('button', { name: '添加供应商' }).first().click()
+    await expect(page).toHaveURL(/\/models\/new/)
+    await expect(page.locator('.cf-breadcrumb a')).toHaveText('模型')
+    await expect(page.locator('#provider-form')).toBeVisible()
     await page.getByText('Jina', { exact: true }).click()
 
     const form = page.locator('#provider-form')
     await expect(form.getByText('网页抓取')).toHaveCount(0)
-    await expect(form.getByText('https://api.jina.ai/v1/embeddings')).toBeVisible()
-    await expect(form.getByText('https://api.jina.ai/v1/rerank')).toBeVisible()
-    await expect(form.locator('.field--endpoints input')).toHaveCount(0)
-    const endpointLabel = form.locator('.field--endpoints .field__label')
-    const firstEndpoint = form.locator('.field--endpoints .endpoint-list li').first()
-    const labelBox = await endpointLabel.boundingBox()
-    const rowBox = await firstEndpoint.boundingBox()
-    expect(labelBox && rowBox).toBeTruthy()
-    expect(labelBox!.x).toBeLessThan(rowBox!.x)
-    expect(Math.abs((labelBox!.y + labelBox!.height / 2) - (rowBox!.y + rowBox!.height / 2))).toBeLessThan(16)
+    await expect(form.locator('.cap-card').filter({ hasText: '向量' }).getByText('https://api.jina.ai/v1/embeddings')).toBeVisible()
+    await expect(form.locator('.cap-card').filter({ hasText: 'Rerank' }).getByText('https://api.jina.ai/v1/rerank')).toBeVisible()
+    await expect(form.locator('.cap-endpoint input')).toHaveCount(0)
+    await expect(form.locator('.cap-card').filter({ hasText: '对话' }).getByText('勾选后配置模型与调用路径')).toBeVisible()
     await expect(form.getByRole('link', { name: '打开官网查看模型名' }).first()).toHaveAttribute('href', 'https://jina.ai/embeddings/')
     await expect(form.getByText('名单开始是空的')).toHaveCount(0)
-    await expect(form.getByText('请添加模型').first()).toBeVisible()
+    await expect(form.getByPlaceholder('请添加模型').first()).toBeVisible()
     await expect(form.getByText('只填根地址，一般到 /v1。')).toBeVisible()
     await expect(form.locator('.field__label').filter({ hasText: '厂商' }).locator('.cf-field-help')).toBeVisible()
     await form.locator('.field__label').filter({ hasText: '能力' }).locator('.cf-field-help').hover()
     const capTip = page.locator('[data-slot="content"]').filter({ hasText: 'Jina 向量和 Rerank 共用 api.jina.ai' })
     await expect(capTip).toBeVisible()
-    await expect(capTip).toContainText('勾选后下方会列出实际调用的接口')
+    await expect(capTip).toContainText('勾选后会在对应卡片里列出实际调用的接口')
     await expect(capTip.locator('[data-slot="text"]')).toHaveCSS('text-overflow', 'clip')
     await page.mouse.move(0, 0)
 
@@ -140,37 +138,38 @@ test.describe('models form', () => {
     await page.getByRole('button', { name: '+新增' }).click()
     await page.getByPlaceholder('输入官网模型名后添加').fill('jina-embeddings-v3')
     await page.locator('.catalog-model__add').getByRole('button', { name: '添加' }).click()
-    await expect(embeddingSelect.getByText('请选择模型')).toBeVisible()
+    await expect(embeddingSelect.locator('input')).toHaveAttribute('placeholder', '请选择模型')
     await embeddingSelect.locator('[data-slot="base"]').click()
     await expect(page.getByRole('option', { name: /jina-embeddings-v3/ })).toBeVisible()
     await page.getByRole('option', { name: /jina-embeddings-v3/ }).click()
-    await expect(embeddingSelect.getByText('jina-embeddings-v3')).toBeVisible()
+    await expect(embeddingSelect.locator('input')).toHaveValue('jina-embeddings-v3')
 
     await embeddingSelect.locator('[data-slot="base"]').click()
     await page.getByRole('button', { name: '+新增' }).click()
     await page.getByPlaceholder('输入官网模型名后添加').fill('jina-clip-v2')
     await page.locator('.catalog-model__add').getByRole('button', { name: '添加' }).click()
-    await expect(embeddingSelect.getByText('jina-embeddings-v3')).toBeVisible()
-    await expect(embeddingSelect.getByText('jina-clip-v2')).toHaveCount(0)
+    await expect(embeddingSelect.locator('input')).toHaveValue('jina-embeddings-v3')
+    await expect(embeddingSelect.locator('input')).not.toHaveValue('jina-clip-v2')
     await embeddingSelect.locator('[data-slot="base"]').click()
     await expect(page.getByRole('option', { name: /jina-embeddings-v3/ })).toBeVisible()
     await expect(page.getByRole('option', { name: /jina-clip-v2/ })).toBeVisible()
     await page.keyboard.press('Escape')
 
     await embeddingSelect.locator('[data-slot="base"]').click()
-    const catalogSearch = page.getByPlaceholder('输入关键字筛选')
+    const catalogSearch = embeddingSelect.locator('input')
     await catalogSearch.click()
     await catalogSearch.fill('')
     await catalogSearch.pressSequentially('clip')
-    await expect(page.getByRole('option', { name: 'jina-clip-v2' })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'jina-embeddings-v3' })).toHaveCount(0)
+    await expect(page.getByPlaceholder('输入关键字筛选')).toHaveCount(0)
+    await expect(page.getByRole('option', { name: /jina-clip-v2/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /jina-embeddings-v3/ })).toHaveCount(0)
     await catalogSearch.fill('')
     await catalogSearch.pressSequentially('jev3')
-    await expect(page.getByRole('option', { name: 'jina-embeddings-v3' })).toBeVisible()
-    await expect(page.getByRole('option', { name: 'jina-clip-v2' })).toHaveCount(0)
+    await expect(page.getByRole('option', { name: /jina-embeddings-v3/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /jina-clip-v2/ })).toHaveCount(0)
     await catalogSearch.fill('')
     await catalogSearch.pressSequentially('zzzz-no-match')
-    await expect(page.getByText('没有匹配的模型名')).toBeVisible()
+    await expect(page.getByRole('option', { name: /zzzz-no-match/ })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(form).toBeVisible()
 
@@ -192,6 +191,51 @@ test.describe('models form', () => {
     await embeddingSelect.locator('[data-slot="base"]').click()
     await expect(page.getByRole('option', { name: /jina-clip-v2/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: '从名单删除' })).toHaveCount(0)
+    await page.locator('.cf-breadcrumb a').click()
+    await expect(page).toHaveURL(/\/models$/)
+  })
+
+  test('default picker is one grouped searchable select', async ({ page }) => {
+    await mockModelsAPI(page, [{
+      id: 'p-saved',
+      name: 'DeepSeek',
+      provider: 'deepseek',
+      base_url: 'https://api.deepseek.com/v1',
+      default_model: 'deepseek-chat',
+      chat_models: ['deepseek-chat', 'deepseek-reasoner'],
+      embedding_model: '',
+      rerank_model: '',
+      capabilities: ['chat'],
+      extra_headers: null,
+      can_write: true,
+      is_enabled: true,
+      is_default: false,
+      is_preferred_chat: true,
+      is_default_embedding: false,
+      priority: 0,
+      status: 'active',
+      last_test_at: null,
+      last_error: '',
+      api_key: 'abcd***wxyz',
+      created_at: '',
+      updated_at: '',
+      scope: 'private',
+    }])
+
+    await page.goto('/models')
+    const chatDefault = page.locator('.default-picker').first()
+    await expect(chatDefault.locator('.default-picker-select')).toHaveCount(1)
+    await expect(chatDefault.locator('input')).toHaveValue('DeepSeek / deepseek-chat')
+    await chatDefault.locator('input').click()
+    await expect(page.getByPlaceholder('输入关键字筛选')).toHaveCount(0)
+    await expect(page.getByRole('option', { name: 'deepseek-chat' })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'deepseek-reasoner' })).toBeVisible()
+    await chatDefault.locator('input').fill('reasoner')
+    await expect(page.getByRole('option', { name: 'deepseek-reasoner' })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'deepseek-chat' })).toHaveCount(0)
+    await chatDefault.locator('input').fill('zzzz-no-match')
+    await expect(page.getByText('没有匹配项')).toBeVisible()
+    await page.keyboard.press('Escape')
   })
 
   test('edit shows saved key mask and save without change omits api_key', async ({ page }) => {
@@ -223,7 +267,10 @@ test.describe('models form', () => {
     await page.goto('/models')
     await expect(page.getByText('DeepSeek').first()).toBeVisible()
     await page.getByRole('button', { name: '编辑' }).first().click()
+    await expect(page).toHaveURL(/\/models\/p-saved/)
+    await expect(page.locator('.cf-breadcrumb a')).toHaveText('模型')
     const form = page.locator('#provider-form')
+    await expect(form).toBeVisible()
     await form.locator('.field__label').filter({ hasText: '能力' }).locator('.cf-field-help').hover()
     const capTip = page.locator('[data-slot="content"]').filter({ hasText: '按分组勾选' })
     await expect(capTip).toBeVisible()
@@ -356,15 +403,26 @@ test.describe('models form', () => {
     await page.goto('/models')
     await expect(page.getByText('DeepSeek').first()).toBeVisible()
     await page.getByRole('button', { name: '编辑' }).first().click()
+    await expect(page).toHaveURL(/\/models\/p-multi/)
     const form = page.locator('#provider-form')
+    await expect(form).toBeVisible()
     await expect(form.getByText('可用对话模型')).toBeVisible()
     const chatCheck = form.locator('.catalog-model-check')
-    await chatCheck.getByRole('button', { name: '+新增' }).click()
-    await chatCheck.getByPlaceholder('输入官网模型名后添加').fill('deepseek-reasoner')
-    await chatCheck.getByRole('button', { name: '添加' }).click()
+    await expect(chatCheck.getByText('deepseek-chat')).toBeVisible()
+    await expect(chatCheck.getByPlaceholder('请选择模型')).toHaveCount(0)
+    await chatCheck.locator('[data-slot="base"]').click()
+    await page.getByRole('button', { name: '+新增' }).click()
+    await page.getByPlaceholder('输入官网模型名后添加').fill('deepseek-reasoner')
+    await page.locator('.catalog-model__add').getByRole('button', { name: '添加' }).click()
+    await expect(chatCheck.getByText('deepseek-chat')).toBeVisible()
     await expect(chatCheck.getByText('deepseek-reasoner')).toBeVisible()
-    await expect(chatCheck.locator('label').filter({ hasText: 'deepseek-chat' }).locator('input')).toBeChecked()
-    await expect(chatCheck.locator('label').filter({ hasText: 'deepseek-reasoner' }).locator('input')).toBeChecked()
+    await chatCheck.locator('[data-slot="base"]').click()
+    await expect(page.getByPlaceholder('输入关键字筛选')).toHaveCount(0)
+    await chatCheck.locator('input').fill('')
+    await chatCheck.locator('input').pressSequentially('reasoner')
+    await expect(page.getByRole('option', { name: /deepseek-reasoner/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /deepseek-chat/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '保存', exact: true }).click()
     await expect.poll(() => puts.length).toBe(1)
     expect(puts[0].chat_models).toEqual(expect.arrayContaining(['deepseek-chat', 'deepseek-reasoner']))

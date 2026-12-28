@@ -21,6 +21,7 @@ export interface AIProvider {
   scope?: 'private' | 'public' | string
   can_write?: boolean
   is_preferred_chat?: boolean
+  preferred_chat_model?: string
   is_preferred_embedding?: boolean
   is_preferred_rerank?: boolean
   is_preferred_vision?: boolean
@@ -325,11 +326,12 @@ export const useProviders = () => {
   const setDefault = async (
     id: string,
     purpose: 'chat' | 'embedding' | 'rerank' | 'vision' | 'asr' = 'chat',
-    opts?: { personal?: boolean },
+    opts?: { personal?: boolean; model?: string },
   ): Promise<{ error?: string }> => {
     try {
-      const body: { purpose: string; personal?: boolean } = { purpose }
+      const body: { purpose: string; personal?: boolean; model?: string } = { purpose }
       if (opts?.personal != null) body.personal = opts.personal
+      if (opts?.model) body.model = opts.model
       const res = await api.post(`/api/v1/providers/${id}/default`, body)
       if (res.error) return { error: res.error }
       return {}
