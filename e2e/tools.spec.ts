@@ -8,6 +8,42 @@ async function mockToolsAPI(page: Page) {
     const path = url.pathname
     const method = req.method()
 
+    if (method === 'GET' && path.includes('/download')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Content-Disposition': 'attachment; filename="fetch.json"' },
+        body: JSON.stringify({ name: '网页抓取', type: 'built-in', auth_header_required: false }),
+      })
+      return
+    }
+
+    if (method === 'GET' && /\/api\/v1\/mcp\/servers\/[^/]+\/tools$/.test(path)) {
+      const id = path.split('/').slice(-2, -1)[0]
+      const tools = id === 'fetch'
+        ? [{
+            name: 'fetch-get_page',
+            description: '获取指定 URL 的网页内容并提取正文文本',
+            server_id: 'fetch',
+            server_type: 'built-in',
+            input_schema: {
+              type: 'object',
+              required: ['url'],
+              properties: {
+                url: { type: 'string', description: '目标网页 URL，必须是 http:// 或 https:// 开头' },
+                max_length: { type: 'integer', description: '最大返回字符数，默认 5000', default: 5000 },
+              },
+            },
+          }]
+        : []
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(ok(tools)),
+      })
+      return
+    }
+
     if (method === 'GET' && path.endsWith('/api/v1/mcp/servers')) {
       await route.fulfill({
         status: 200,
@@ -81,8 +117,9 @@ test.describe('tools page', () => {
     await expect(page.locator('.filter-chip', { hasText: 'MCP' })).toBeVisible()
     await expect(page.getByText('网页抓取', { exact: true })).toBeVisible()
     await expect(page.getByText('飞书文档')).toBeVisible()
+    await expect(page.getByRole('button', { name: '下载' }).first()).toBeVisible()
 
-    await page.getByRole('button', { name: '配置' }).click()
+    await page.getByRole('button', { name: '配置', exact: true }).click()
     await expect(page.getByRole('menuitem', { name: '工具' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: 'MCP' })).toHaveCount(0)
   })
@@ -101,15 +138,26 @@ test.describe('tools page', () => {
     await expect(page.getByPlaceholder('https://your-mcp.example.com')).toBeVisible()
   })
 
-  test('fetch tools live on tools page and Jina Reader uses r.jina.ai', async ({ page }) => {
+  test('tool detail shows parameter table for built-in fetch', async ({ page }) => {
     await page.goto('/tools')
-    await expect(page.getByRole('heading', { name: /抓取工具/ })).toBeVisible()
-    await page.getByRole('button', { name: '添加抓取工具' }).click()
-    await expect(page.getByText('Jina', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: '查看明细' }).first().click()
+    await expect(page.getByText('fetch-get_page')).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'url', exact: true })).toBeVisible()
+    await expect(page.getByText('目标网页 URL，必须是 http:// 或 https:// 开头')).toBeVisible()
+    await expect(page.getByText('默认 5000')).toBeVisible()
+    await expect(page.getByText('Firecrawl → Jina Reader → 简易抓取')).toBeVisible()
+  })
+
+  test('fetch keys are configured on the built-in web fetch tool', async ({ page }) => {
+    await page.goto('/tools')
+    await expect(page.getByRole('heading', { name: /抓取工具/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '添加抓取工具' })).toHaveCount(0)
+    await page.getByRole('button', { name: '配置抓取' }).click()
+    await expect(page.getByRole('heading', { name: '配置网页抓取' })).toBeVisible()
     await expect(page.getByText('Firecrawl', { exact: true })).toBeVisible()
-    await page.locator('#fetch-tool-form').getByText('Jina', { exact: true }).click()
-    await expect(page.locator('#fetch-tool-form').getByPlaceholder(/默认：/)).toHaveValue('https://r.jina.ai')
-    await expect(page.getByText('https://r.jina.ai/https://example.com')).toBeVisible()
+    await expect(page.getByText('Jina Reader', { exact: true })).toBeVisible()
+    await expect(page.locator('#fetch-engine-form').getByPlaceholder(/默认：https:\/\/r\.jina\.ai/)).toHaveValue('https://r.jina.ai')
+    await expect(page.getByText('GET https://r.jina.ai/https://example.com')).toBeVisible()
   })
 
   test('edit fetch tool shows saved key mask and save without change omits api_key', async ({ page }) => {
@@ -155,12 +203,11 @@ test.describe('tools page', () => {
     })
 
     await page.goto('/tools')
-    await expect(page.getByText('Firecrawl').first()).toBeVisible()
-    await page.locator('[aria-labelledby="tools-fetch-title"]').getByRole('button', { name: '编辑' }).click()
-    const form = page.locator('#fetch-tool-form')
-    await expect(form.locator('input[type="password"]')).toHaveValue('fcab***wxyz')
-    await form.locator('input[type="password"]').click()
-    await expect(form.locator('input[type="password"]')).toHaveValue('')
+    await page.getByRole('button', { name: '配置抓取' }).click()
+    const form = page.locator('#fetch-engine-form')
+    await expect(form.locator('input[type="password"]').first()).toHaveValue('fcab***wxyz')
+    await form.locator('input[type="password"]').first().click()
+    await expect(form.locator('input[type="password"]').first()).toHaveValue('')
     await page.getByRole('button', { name: '保存', exact: true }).click()
     await expect.poll(() => puts.length).toBe(1)
     expect(puts[0].api_key).toBeUndefined()

@@ -80,9 +80,23 @@
           </UBadge>
           <CfButton
             tone="icon-accent"
+            icon="i-lucide-download"
+            :tip="t('common.download')"
+            :loading="downloadingId === srv.id"
+            @click="downloadServer(srv)"
+          />
+          <CfButton
+            tone="icon-accent"
             icon="i-lucide-eye"
             :tip="t('tools.viewDetail')"
             @click="openDetail(srv)"
+          />
+          <CfButton
+            v-if="srv.id === 'fetch' && canEditFetch"
+            tone="icon-accent"
+            icon="i-lucide-pencil"
+            :tip="t('tools.fetchConfig')"
+            @click="openFetchConfig"
           />
           <CfButton
             v-if="srv.type !== 'built-in'"
@@ -159,9 +173,23 @@
                 <div class="action-btns">
                   <CfButton
                     tone="icon-accent"
+                    icon="i-lucide-download"
+                    :tip="t('common.download')"
+                    :loading="downloadingId === srv.id"
+                    @click="downloadServer(srv)"
+                  />
+                  <CfButton
+                    tone="icon-accent"
                     icon="i-lucide-eye"
                     :tip="t('tools.viewDetail')"
                     @click="openDetail(srv)"
+                  />
+                  <CfButton
+                    v-if="srv.id === 'fetch' && canEditFetch"
+                    tone="icon-accent"
+                    icon="i-lucide-pencil"
+                    :tip="t('tools.fetchConfig')"
+                    @click="openFetchConfig"
                   />
                   <CfButton
                     v-if="srv.type !== 'built-in'"
@@ -200,21 +228,43 @@
             <UBadge size="sm" variant="subtle" :color="detail.enabled ? 'success' : 'neutral'">
               {{ detail.enabled ? t('common.enabled') : t('common.disabled') }}
             </UBadge>
+            <CfButton
+              tone="secondary"
+              icon="i-lucide-download"
+              :loading="downloadingId === detail.id"
+              @click="downloadServer(detail)"
+            >
+              {{ t('common.download') }}
+            </CfButton>
           </div>
           <p class="detail-desc">{{ srvDesc(detail) || t('tools.noDesc') }}</p>
 
-          <div v-if="detail.type === 'http'" class="detail-block">
+          <div class="detail-block">
             <h4>{{ t('tools.config') }}</h4>
-            <dl class="kv">
+            <dl v-if="detail.type === 'http'" class="kv">
               <dt>URL</dt>
               <dd class="mono">{{ detail.url || '—' }}</dd>
               <dt>{{ t('tools.authHeader') }}</dt>
               <dd class="mono">{{ detail.auth_header ? t('tools.authSet') : t('tools.authEmpty') }}</dd>
             </dl>
-            <p class="hint">{{ t('tools.httpLimitHint') }}</p>
-          </div>
-          <div v-else class="detail-block">
-            <p class="hint">{{ t('tools.builtinHint') }}</p>
+            <dl v-else-if="detail.id === 'fetch'" class="kv">
+              <dt>Firecrawl</dt>
+              <dd>{{ fetchKeyStatus.firecrawl ? t('tools.keyConfigured') : t('tools.keyMissing') }}</dd>
+              <dt>Jina Reader</dt>
+              <dd>{{ fetchKeyStatus.jina ? t('tools.keyConfigured') : t('tools.keyMissing') }}</dd>
+              <dt>{{ t('tools.fetchEngine') }}</dt>
+              <dd>{{ t('tools.fetchEngineOrder') }}</dd>
+            </dl>
+            <p v-if="detail.type === 'http'" class="hint">{{ t('tools.httpLimitHint') }}</p>
+            <p v-else class="hint">{{ builtinConfigHint(detail.id) }}</p>
+            <CfButton
+              v-if="detail.id === 'fetch' && canEditFetch"
+              tone="secondary"
+              icon="i-lucide-key-round"
+              @click="openFetchConfig"
+            >
+              {{ t('tools.fetchConfig') }}
+            </CfButton>
           </div>
 
           <div class="detail-block">
@@ -240,9 +290,30 @@
               <li v-for="tool in detailTools" :key="tool.name" class="tool-card">
                 <div class="tool-name mono">{{ tool.name }}</div>
                 <p class="tool-desc">{{ tool.description || '—' }}</p>
-                <div v-if="toolParams(tool).length" class="tool-params">
-                  <span v-for="p in toolParams(tool)" :key="p" class="param-chip">{{ p }}</span>
+                <div v-if="toolParamRows(tool).length" class="param-table-wrap">
+                  <table class="param-table">
+                    <thead>
+                      <tr>
+                        <th>{{ t('tools.paramName') }}</th>
+                        <th>{{ t('tools.paramType') }}</th>
+                        <th>{{ t('tools.paramRequired') }}</th>
+                        <th>{{ t('tools.paramDesc') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="row in toolParamRows(tool)" :key="row.name">
+                        <td class="mono">{{ row.name }}</td>
+                        <td>{{ row.type }}</td>
+                        <td>{{ row.required ? t('tools.paramYes') : t('tools.paramNo') }}</td>
+                        <td>
+                          {{ row.description || '—' }}
+                          <span v-if="row.defaultText && !(row.description || '').includes(row.defaultText)" class="cf-muted">{{ t('tools.paramDefault', { value: row.defaultText }) }}</span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
+                <p v-else class="hint">{{ t('tools.paramNone') }}</p>
               </li>
             </ul>
           </div>
@@ -329,20 +400,22 @@
       @confirm="confirmDelete"
     />
 
-    <CfFetchToolsPanel :view-mode="viewMode" />
+    <CfFetchEngineModal v-model:open="fetchConfigOpen" />
   </div>
 </template>
 
 <script setup lang="ts">
 import type { McpServer, McpTool } from '@/composables/useMcpServers'
 import type { ViewMode } from '@/components/CfViewModeToggle.vue'
+import { isFetchToolOnly, useProviders } from '@/composables/useProviders'
 
 definePageMeta({ layout: 'default' })
 
 const toast = useToast()
 const { t } = useLocale()
 const { hasPermission, PERM } = usePermission()
-const { list, listTools, refreshTools, create, update, remove } = useMcpServers()
+const { list, listTools, refreshTools, create, update, remove, download } = useMcpServers()
+const { list: listProviders } = useProviders()
 
 type FilterId = 'all' | 'built-in' | 'http'
 
@@ -353,6 +426,7 @@ const filter = ref<FilterId>('all')
 const query = ref('')
 const viewMode = ref<ViewMode>('card')
 const togglingId = ref('')
+const downloadingId = ref('')
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const editingId = ref('')
@@ -365,6 +439,9 @@ const detail = ref<McpServer | null>(null)
 const detailTools = ref<McpTool[]>([])
 const toolsLoading = ref(false)
 const toolsRefreshing = ref(false)
+const fetchConfigOpen = ref(false)
+const canEditFetch = computed(() => hasPermission(PERM.providerEdit))
+const fetchKeyStatus = reactive({ firecrawl: false, jina: false })
 
 const form = reactive({
   name: '',
@@ -399,10 +476,51 @@ const srvDesc = (srv: McpServer) => {
   return typeof d0 === 'string' ? d0 : ''
 }
 
-const toolParams = (tool: McpTool): string[] => {
-  const props = tool.input_schema?.properties
+type ToolParamRow = {
+  name: string
+  type: string
+  required: boolean
+  description: string
+  defaultText: string
+}
+
+const toolParamRows = (tool: McpTool): ToolParamRow[] => {
+  const schema = tool.input_schema
+  const props = schema?.properties
   if (!props || typeof props !== 'object') return []
-  return Object.keys(props)
+  const required = new Set(Array.isArray(schema?.required) ? schema.required.map(String) : [])
+  return Object.entries(props as Record<string, any>).map(([name, def]) => {
+    const item = def && typeof def === 'object' ? def : {}
+    const type = Array.isArray(item.type) ? item.type.join(' | ') : (item.type || '—')
+    const defaultText = item.default === undefined || item.default === null ? '' : String(item.default)
+    return {
+      name,
+      type: String(type),
+      required: required.has(name),
+      description: typeof item.description === 'string' ? item.description : '',
+      defaultText,
+    }
+  })
+}
+
+const builtinConfigHint = (id: string) => {
+  if (id === 'fetch') return t('tools.fetchBuiltinHint')
+  if (id === 'web_search') return t('tools.webSearchHint')
+  if (id === 'code_execute') return t('tools.codeExecuteHint')
+  if (id === 'knowledge_search') return t('tools.knowledgeSearchHint')
+  return t('tools.builtinHint')
+}
+
+const refreshFetchKeyStatus = async () => {
+  fetchKeyStatus.firecrawl = false
+  fetchKeyStatus.jina = false
+  const res = await listProviders()
+  if (res.error || !Array.isArray(res.data)) return
+  for (const p of res.data) {
+    if (!isFetchToolOnly(p) || !p.is_enabled) continue
+    if (p.provider === 'firecrawl') fetchKeyStatus.firecrawl = true
+    if (p.provider === 'jina') fetchKeyStatus.jina = true
+  }
 }
 
 const validate = () => {
@@ -427,18 +545,35 @@ const fetchServers = async () => {
   }
 }
 
+const openFetchConfig = () => {
+  fetchConfigOpen.value = true
+}
+
+const downloadServer = async (srv: McpServer) => {
+  if (downloadingId.value) return
+  downloadingId.value = srv.id
+  const res = await download(srv)
+  downloadingId.value = ''
+  if (res.error) {
+    toast.add({ title: res.error || t('common.downloadFail'), color: 'error' })
+    return
+  }
+  toast.add({ title: t('common.downloadOk'), color: 'success' })
+}
+
 const openDetail = async (srv: McpServer) => {
   detail.value = srv
   detailOpen.value = true
   detailTools.value = []
   toolsLoading.value = true
+  if (srv.id === 'fetch') await refreshFetchKeyStatus()
   const res = await listTools(srv.id)
   toolsLoading.value = false
   if (res.error) {
     toast.add({ title: res.error, color: 'error' })
     return
   }
-  detailTools.value = res.data || []
+  detailTools.value = Array.isArray(res.data) ? res.data : []
   // 同步卡片上的工具数
   const idx = servers.value.findIndex(s => s.id === srv.id)
   if (idx >= 0) {
@@ -455,7 +590,7 @@ const refreshDetailTools = async () => {
       toast.add({ title: res.error, color: 'error' })
       return
     }
-    detailTools.value = res.data || []
+    detailTools.value = Array.isArray(res.data) ? res.data : []
     const idx = servers.value.findIndex(s => s.id === detail.value!.id)
     if (idx >= 0) {
       servers.value[idx] = { ...servers.value[idx]!, tool_count: detailTools.value.length }
@@ -572,6 +707,10 @@ const handleSubmit = async () => {
     submitting.value = false
   }
 }
+
+watch(fetchConfigOpen, (open) => {
+  if (!open && detail.value?.id === 'fetch') refreshFetchKeyStatus()
+})
 
 onMounted(() => { fetchServers() })
 </script>
@@ -860,19 +999,28 @@ onMounted(() => { fetchServers() })
   color: var(--cf-ink-soft);
 }
 
-.tool-params {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.45rem;
+.param-table-wrap {
+  margin-top: 0.55rem;
+  overflow-x: auto;
 }
 
-.param-chip {
-  font-size: 0.6875rem;
-  padding: 0.1rem 0.4rem;
-  border-radius: 0.3rem;
-  background: color-mix(in oklab, var(--cf-ink) 6%, transparent);
-  color: var(--cf-ink-soft);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+.param-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
 }
+
+.param-table th,
+.param-table td {
+  text-align: left;
+  padding: 0.3rem 0.35rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--cf-line) 80%, transparent);
+  vertical-align: top;
+}
+
+.param-table th {
+  color: var(--cf-ink-soft);
+  font-weight: 600;
+}
+
 </style>

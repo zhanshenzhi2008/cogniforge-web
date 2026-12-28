@@ -3,6 +3,7 @@
  */
 
 import { useApi } from './useApi'
+import { downloadAuthedFile } from '../utils/downloadFile'
 
 export interface McpServer {
   id: string
@@ -104,6 +105,11 @@ export const useMcpServers = () => {
     }
   }
 
+  const download = async (item: McpServer): Promise<{ error?: string }> => {
+    const name = `${item.name || item.id}.json`
+    return downloadAuthedFile(`/api/v1/mcp/servers/${encodeURIComponent(item.id)}/download`, name)
+  }
+
   return {
     list,
     getOne,
@@ -112,5 +118,6 @@ export const useMcpServers = () => {
     create,
     update,
     remove,
+    download,
   }
 }
