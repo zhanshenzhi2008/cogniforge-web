@@ -325,4 +325,49 @@ test.describe('models form', () => {
     await expect(page.getByText('连接测试失败')).toBeVisible()
     await expect(page.getByText('HTTP 401: invalid api key')).toBeVisible()
   })
+
+  test('chat models can check more than one and save them', async ({ page }) => {
+    const saved = {
+      id: 'p-multi',
+      name: 'DeepSeek',
+      provider: 'deepseek',
+      base_url: 'https://api.deepseek.com/v1',
+      default_model: 'deepseek-chat',
+      chat_models: ['deepseek-chat'],
+      embedding_model: '',
+      rerank_model: '',
+      capabilities: ['chat'],
+      extra_headers: null,
+      can_write: true,
+      is_enabled: true,
+      is_default: false,
+      is_default_embedding: false,
+      priority: 0,
+      status: 'active',
+      last_test_at: null,
+      last_error: '',
+      api_key: 'abcd***wxyz',
+      created_at: '',
+      updated_at: '',
+      scope: 'private',
+    }
+    const { puts } = await mockModelsAPI(page, [saved])
+
+    await page.goto('/models')
+    await expect(page.getByText('DeepSeek').first()).toBeVisible()
+    await page.getByRole('button', { name: '编辑' }).first().click()
+    const form = page.locator('#provider-form')
+    await expect(form.getByText('可用对话模型')).toBeVisible()
+    const chatCheck = form.locator('.catalog-model-check')
+    await chatCheck.getByRole('button', { name: '+新增' }).click()
+    await chatCheck.getByPlaceholder('输入官网模型名后添加').fill('deepseek-reasoner')
+    await chatCheck.getByRole('button', { name: '添加' }).click()
+    await expect(chatCheck.getByText('deepseek-reasoner')).toBeVisible()
+    await expect(chatCheck.locator('label').filter({ hasText: 'deepseek-chat' }).locator('input')).toBeChecked()
+    await expect(chatCheck.locator('label').filter({ hasText: 'deepseek-reasoner' }).locator('input')).toBeChecked()
+    await page.getByRole('button', { name: '保存', exact: true }).click()
+    await expect.poll(() => puts.length).toBe(1)
+    expect(puts[0].chat_models).toEqual(expect.arrayContaining(['deepseek-chat', 'deepseek-reasoner']))
+    expect(puts[0].default_model).toBe('deepseek-chat')
+  })
 })

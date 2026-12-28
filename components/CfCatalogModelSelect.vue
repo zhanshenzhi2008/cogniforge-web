@@ -23,7 +23,7 @@
       </template>
       <template #item-trailing="{ item }">
         <button
-          v-if="item.id"
+          v-if="manage && item.id"
           type="button"
           class="catalog-model__del"
           :aria-label="deleteLabel"
@@ -35,7 +35,7 @@
           <UIcon name="i-lucide-trash-2" class="size-3.5" />
         </button>
       </template>
-      <template #content-bottom>
+      <template v-if="manage" #content-bottom>
         <div class="catalog-model__menu-add" @pointerdown.stop>
           <button
             v-if="!adding"
@@ -90,6 +90,7 @@ const props = withDefaults(defineProps<{
   modelValue: string
   items: CatalogSelectItem[]
   disabled?: boolean
+  manage?: boolean
   docUrl?: string
   pickPh?: string
   emptyPh?: string
@@ -102,6 +103,7 @@ const props = withDefaults(defineProps<{
   searchEmpty?: string
 }>(), {
   disabled: false,
+  manage: true,
   docUrl: '',
   pickPh: '请选择模型',
   emptyPh: '请添加模型',

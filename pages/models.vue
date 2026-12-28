@@ -125,7 +125,7 @@
             <UBadge v-if="hasCap(p, 'vision')" size="sm" variant="subtle" color="info">{{ t('models.capVision') }}</UBadge>
             <UBadge v-if="hasCap(p, 'asr')" size="sm" variant="subtle">{{ t('models.capAsr') }}</UBadge>
           </div>
-          <code class="model-code" :title="p.default_model || ''">{{ p.default_model || '—' }}</code>
+          <code class="model-code" :title="chatModelsTitle(p)">{{ chatModelsLabel(p) }}</code>
           <span
             :class="['status-badge', connectionKind(p)]"
             :title="connectionTitle(p)"
@@ -234,7 +234,7 @@
                 </div>
               </td>
               <td>
-                <code class="model-code">{{ p.default_model || '—' }}</code>
+                <code class="model-code" :title="chatModelsTitle(p)">{{ chatModelsLabel(p) }}</code>
               </td>
               <td>
                 <span
@@ -363,6 +363,10 @@
             <div class="detail-row">
               <dt>{{ t('models.scope') }}</dt>
               <dd>{{ viewingProvider.scope === 'public' ? t('models.scopePublic') : t('models.scopePrivate') }}</dd>
+            </div>
+            <div class="detail-row">
+              <dt>{{ t('models.chatModels') }}</dt>
+              <dd><code class="model-code">{{ chatModelsTitle(viewingProvider) }}</code></dd>
             </div>
             <div class="detail-row">
               <dt>{{ t('models.defaultModel') }}</dt>
@@ -543,15 +547,14 @@
 
           <div v-if="form.capabilities.includes('chat')" class="field">
             <label class="field__label">
-              <span>{{ t('models.defaultModel') }}</span>
+              <span>{{ t('models.chatModels') }}</span>
               <span class="field__req field__req--pad" aria-hidden="true">*</span>
-              <CfFieldHelp v-if="chatModelHelpText" :text="chatModelHelpText" />
+              <CfFieldHelp :text="chatModelsHelpText" />
             </label>
-            <CfCatalogModelSelect
-              v-model="form.default_model"
+            <CfCatalogModelCheck
+              v-model="form.chat_models"
               :items="catalogSelectItems('chat')"
               :doc-url="catalogDocUrl('chat')"
-              :pick-ph="t('models.catalogPickPh')"
               :empty-ph="t('models.catalogEmptyPh')"
               :search-ph="t('models.catalogSearchPh')"
               :search-empty="t('models.catalogSearchEmpty')"
@@ -560,8 +563,24 @@
               :new-label="t('models.catalogNew')"
               :delete-label="t('models.catalogDelete')"
               :link-label="t('models.catalogLink')"
-              @add="(id: string) => addCatalogModel('chat', id)"
+              @add="(id: string) => addChatCatalogModel(id)"
               @remove="(item) => askRemoveCatalogModel(item)"
+            />
+          </div>
+
+          <div v-if="form.capabilities.includes('chat')" class="field">
+            <label class="field__label">
+              <span>{{ t('models.defaultModel') }}</span>
+              <span class="field__req field__req--pad" aria-hidden="true">*</span>
+            </label>
+            <CfCatalogModelSelect
+              v-model="form.default_model"
+              :items="defaultChatSelectItems"
+              :manage="false"
+              :pick-ph="t('models.catalogPickPh')"
+              :empty-ph="t('models.needChatModels')"
+              :search-ph="t('models.catalogSearchPh')"
+              :search-empty="t('models.catalogSearchEmpty')"
             />
           </div>
 
@@ -1108,6 +1127,7 @@ const form = reactive({
   api_key: '',
   base_url: '',
   default_model: '',
+  chat_models: [] as string[],
   embedding_model: '',
   rerank_model: '',
   vision_model: '',
@@ -1198,10 +1218,59 @@ const chatModelHelpText = computed(() => {
   return ''
 })
 
+const chatModelsHelpText = computed(() => {
+  const extra = chatModelHelpText.value
+  return extra ? `${t('models.chatModelsHint')} ${extra}` : t('models.chatModelsHint')
+})
+
+const mergeLegacyChatCatalog = ref(false)
+
+function uniqueModelIds(ids: Array<string | undefined | null>) {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of ids) {
+    const id = (raw || '').trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
+  }
+  return out
+}
+
+function providerChatModels(p: AIProvider) {
+  const stored = uniqueModelIds(p.chat_models || [])
+  if (stored.length) return uniqueModelIds([p.default_model, ...stored])
+  return uniqueModelIds([p.default_model])
+}
+
+function chatModelsTitle(p: AIProvider) {
+  const ids = providerChatModels(p)
+  return ids.length ? ids.join('、') : '—'
+}
+
+function chatModelsLabel(p: AIProvider) {
+  const ids = providerChatModels(p)
+  if (!ids.length) return '—'
+  if (ids.length === 1) return ids[0]
+  return t('models.chatModelsMore', { name: p.default_model || ids[0], n: ids.length })
+}
+
+const defaultChatSelectItems = computed(() =>
+  form.chat_models.map(id => ({ label: id, value: id })),
+)
+
 function catalogSelectItems(capability: string) {
-  return catalogRows.value
+  const items = catalogRows.value
     .filter(r => r.capability === capability)
     .map(r => ({ id: r.id, label: r.label || r.model_id, value: r.model_id }))
+  if (capability === 'chat') {
+    for (const id of form.chat_models) {
+      if (!items.some(item => item.value === id)) {
+        items.push({ id: '', label: id, value: id })
+      }
+    }
+  }
+  return items
 }
 
 function catalogDocUrl(capability: string) {
@@ -1216,6 +1285,13 @@ async function refreshCatalog() {
   }
   const res = await listCatalog(form.provider)
   catalogRows.value = res.data || []
+  if (mergeLegacyChatCatalog.value) {
+    form.chat_models = uniqueModelIds([
+      ...form.chat_models,
+      ...catalogSelectItems('chat').map(item => item.value),
+    ])
+    mergeLegacyChatCatalog.value = false
+  }
 }
 
 async function addCatalogModel(capability: string, modelId: string) {
@@ -1226,6 +1302,14 @@ async function addCatalogModel(capability: string, modelId: string) {
     return
   }
   await refreshCatalog()
+}
+
+async function addChatCatalogModel(modelId: string) {
+  const id = modelId.trim()
+  if (!id) return
+  await addCatalogModel('chat', id)
+  form.chat_models = uniqueModelIds([...form.chat_models, id])
+  if (!form.default_model.trim()) form.default_model = id
 }
 
 function askRemoveCatalogModel(item: { id?: string; label?: string; value?: string }) {
@@ -1245,7 +1329,11 @@ async function confirmCatalogDelete() {
       return
     }
     catalogDeleteVisible.value = false
+    const removed = item.value || item.label || ''
     catalogDeleting.value = null
+    if (removed) {
+      form.chat_models = form.chat_models.filter(id => id !== removed)
+    }
     await refreshCatalog()
   } finally {
     catalogDeletingLoading.value = false
@@ -1300,9 +1388,20 @@ function selectProvider(key: string) {
       form.capabilities = ['chat']
     }
   }
+  if (dialogMode.value === 'create') {
+    form.chat_models = []
+    form.default_model = ''
+    mergeLegacyChatCatalog.value = false
+  }
   errors.provider = ''
   void refreshCatalog()
 }
+
+watch(() => form.chat_models.slice(), (ids) => {
+  if (!form.capabilities.includes('chat')) return
+  if (form.default_model && ids.includes(form.default_model)) return
+  form.default_model = ids[0] || ''
+})
 
 /** 还没选厂商时，按地址自动对上（例如贴了智谱地址就选智谱）。已选手动点选优先。 */
 function onBaseUrlInput(value?: string) {
@@ -1341,6 +1440,10 @@ function validate() {
   } else {
     errors.api_key = ''
   }
+  if (form.capabilities.includes('chat') && !form.chat_models.length) {
+    toast.add({ title: t('models.needChatModels'), color: 'error' })
+    return false
+  }
   const missing =
     (form.capabilities.includes('chat') && !form.default_model.trim()) ||
     (form.capabilities.includes('embedding') && !form.embedding_model.trim()) ||
@@ -1370,6 +1473,9 @@ function fillFormFromProvider(p: AIProvider) {
   form.api_key = savedApiKeyMask.value
   form.base_url = p.base_url || ''
   form.default_model = p.default_model || ''
+  form.chat_models = uniqueModelIds([p.default_model, ...(p.chat_models || [])])
+  mergeLegacyChatCatalog.value = !(p.chat_models && p.chat_models.length)
+  // 旧数据还没写下可用名单时，打开编辑会把该厂商对话名单勾上，避免聊天里突然少模型。
   form.embedding_model = p.embedding_model || ''
   form.rerank_model = p.rerank_model || ''
   form.vision_model = p.vision_model || ''
@@ -1573,6 +1679,7 @@ const handleSubmit = async () => {
         base_url: form.base_url,
         api_key: payloadApiKeyForUpdate(form.api_key, savedApiKeyMask.value),
         default_model: form.default_model,
+        chat_models: form.capabilities.includes('chat') ? uniqueModelIds([form.default_model, ...form.chat_models]) : [],
         embedding_model: form.embedding_model,
         rerank_model: form.rerank_model,
         vision_model: form.vision_model,
@@ -1595,6 +1702,7 @@ const handleSubmit = async () => {
         api_key: form.api_key,
         base_url: form.base_url,
         default_model: form.default_model,
+        chat_models: form.capabilities.includes('chat') ? uniqueModelIds([form.default_model, ...form.chat_models]) : [],
         embedding_model: form.embedding_model,
         rerank_model: form.rerank_model,
         vision_model: form.vision_model,
@@ -1627,6 +1735,8 @@ const resetForm = () => {
   savedApiKeyMask.value = ''
   form.base_url = ''
   form.default_model = ''
+  form.chat_models = []
+  mergeLegacyChatCatalog.value = false
   form.embedding_model = ''
   form.rerank_model = ''
   form.vision_model = ''

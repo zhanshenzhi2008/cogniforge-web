@@ -10,6 +10,7 @@ export interface AIProvider {
   provider: string       // 厂商键，卡片第二行小字用它。openai | zhipu | deepseek | custom 等
   base_url: string
   default_model: string
+  chat_models?: string[]
   embedding_model: string
   rerank_model: string
   vision_model?: string
@@ -46,6 +47,7 @@ export interface CreateProviderInput {
   base_url?: string
   api_key: string
   default_model?: string
+  chat_models?: string[]
   embedding_model?: string
   rerank_model?: string
   vision_model?: string
@@ -63,6 +65,7 @@ export interface UpdateProviderInput {
   base_url?: string
   api_key?: string
   default_model?: string
+  chat_models?: string[]
   embedding_model?: string
   rerank_model?: string
   vision_model?: string
