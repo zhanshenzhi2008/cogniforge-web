@@ -4,14 +4,8 @@
  */
 
 import { useApi } from './useApi'
-
-export interface SkillReference {
-  type: 'url' | 'file' | 'text'
-  title: string
-  content?: string
-  url?: string
-  path?: string
-}
+import { downloadAuthedFile } from '../utils/downloadFile'
+import type { SkillReference } from '../utils/skillRefs'
 
 export interface Skill {
   id: string
@@ -19,22 +13,18 @@ export interface Skill {
   name: string
   description: string
   icon: string
-  // 指令部分
   instructions: string
-  examples: string[]        // Few-shot 示例
-  references: SkillReference[]  // 参考数据
-  constraints: string[]     // 约束规则
-  // 配置
+  examples: string[]
+  references: Array<SkillReference | string>
+  constraints: string[]
   model: string
   mcp_servers: string[]
   memory_type: string
   memory_turns: number
-  // 分类
   category: string
   tags: string[]
   version: string
   author: string
-  // 元数据
   is_built_in: boolean
   sort_order: number
   usage_count: number
@@ -59,6 +49,24 @@ export interface CreateSkillInput {
   version?: string
   author?: string
   sort_order?: number
+}
+
+export interface SkillImportItem {
+  skill?: Skill
+  errors?: string[]
+  warnings?: string[]
+}
+
+export interface SkillImportBatch {
+  total: number
+  success: number
+  failed: number
+  results: SkillImportItem[]
+}
+
+export interface SkillImportSingle {
+  skill: Skill
+  warnings?: string[]
 }
 
 export const useSkills = () => {
@@ -104,10 +112,29 @@ export const useSkills = () => {
     }
   }
 
+  const download = async (item: Skill): Promise<{ error?: string }> => {
+    const name = `${item.name || item.id}.zip`
+    return downloadAuthedFile(`/api/v1/skills/${encodeURIComponent(item.id)}/download`, name)
+  }
+
+  const importFile = async (file: File): Promise<{ data?: SkillImportSingle | SkillImportBatch; error?: string }> => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await api.upload<SkillImportSingle | SkillImportBatch>('/api/v1/import/skills/file', formData)
+      if (res.error) return { error: res.error }
+      return { data: res.data }
+    } catch (err: any) {
+      return { error: err.message || '导入 SKILL 失败' }
+    }
+  }
+
   return {
     list,
     create,
     update,
     remove,
+    importFile,
+    download,
   }
 }

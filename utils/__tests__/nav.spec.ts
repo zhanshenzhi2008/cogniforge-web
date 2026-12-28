@@ -10,6 +10,8 @@ describe('tools nav route', () => {
     expect(keys).not.toContain('mcp')
     expect(tos).toContain('/tools')
     expect(tos).not.toContain('/mcp')
+    expect(keys).toContain('skills')
+    expect(tos).toContain('/skills')
   })
 
   it('highlights tools for /tools and legacy /mcp', () => {
@@ -18,5 +20,9 @@ describe('tools nav route', () => {
     const config = APP_PRIMARY_NAV.find(item => item.key === 'config')!
     expect(isNavGroupActive(config, resolveActiveNavKey('/tools'))).toBe(true)
     expect(isNavGroupActive(config, resolveActiveNavKey('/mcp'))).toBe(true)
+  })
+
+  it('highlights skills for /skills', () => {
+    expect(resolveActiveNavKey('/skills')).toBe('skills')
   })
 })
