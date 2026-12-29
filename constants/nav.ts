@@ -14,6 +14,7 @@ export const APP_PRIMARY_NAV: AppNavItem[] = [
   { key: 'dashboard', to: '/', roles: ['admin', 'user'] },
   { key: 'playground', to: '/playground', roles: ['admin', 'user'] },
   { key: 'agents', to: '/agents', roles: ['admin', 'user'] },
+  { key: 'nl2sql', to: '/nl2sql', roles: ['admin', 'user'] },
   { key: 'workflows', to: '/workflows', roles: ['admin', 'user'] },
   { key: 'knowledge', to: '/knowledge', roles: ['admin', 'user'] },
   {
@@ -21,6 +22,7 @@ export const APP_PRIMARY_NAV: AppNavItem[] = [
     roles: ['admin', 'user'],
     children: [
       { key: 'models', to: '/models', roles: ['admin', 'user'] },
+      { key: 'datasources', to: '/datasources', roles: ['admin', 'user'] },
       { key: 'keys', to: '/keys', roles: ['admin', 'user'] },
       { key: 'tools', to: '/tools', roles: ['admin', 'user'] },
       { key: 'skills', to: '/skills', roles: ['admin', 'user'] },

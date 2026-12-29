@@ -89,7 +89,7 @@ export async function mockBackend(page: Page, opts: { quota?: 'ok' | 'gone' | 'a
       return
     }
 
-    if (method === 'GET' && /\/api\/v1\/(agents|conversations|workflows|knowledge|keys|skills)$/.test(path)) {
+    if (method === 'GET' && /\/api\/v1\/(agents|conversations|workflows|knowledge|keys|skills|datasources)$/.test(path)) {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -123,6 +123,7 @@ export async function seedLoggedIn(page: Page, opts: { role?: 'user' | 'admin' }
         'multiagent:create', 'multiagent:edit', 'multiagent:delete', 'multiagent:execute',
         'provider:view', 'provider:edit',
         'tool:view', 'tool:edit',
+        'datasource:view', 'datasource:edit', 'nl2sql:query',
       ],
     }))
     localStorage.setItem('cf-locale', 'zh-CN')

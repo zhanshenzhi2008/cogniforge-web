@@ -12,6 +12,15 @@ describe('tools nav route', () => {
     expect(tos).not.toContain('/mcp')
     expect(keys).toContain('skills')
     expect(tos).toContain('/skills')
+    expect(keys).toContain('datasources')
+    expect(tos).toContain('/datasources')
+  })
+
+  it('primary nav includes ask-data', () => {
+    const keys = APP_PRIMARY_NAV.map(item => item.key)
+    expect(keys).toContain('nl2sql')
+    expect(resolveActiveNavKey('/nl2sql')).toBe('nl2sql')
+    expect(resolveActiveNavKey('/datasources')).toBe('datasources')
   })
 
   it('highlights tools for /tools and legacy /mcp', () => {

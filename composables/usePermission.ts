@@ -20,6 +20,9 @@ export const PERM = {
   providerEdit: 'provider:edit',
   toolView: 'tool:view',
   toolEdit: 'tool:edit',
+  datasourceView: 'datasource:view',
+  datasourceEdit: 'datasource:edit',
+  nl2sqlQuery: 'nl2sql:query',
 } as const
 
 export type PermissionCode = typeof PERM[keyof typeof PERM]
