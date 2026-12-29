@@ -264,19 +264,35 @@
             <div class="composer-model">
               <USelect
                 v-model="selectedModel"
+                v-model:open="composerModelOpen"
                 :items="modelOptions"
                 :placeholder="t('play.pickModel')"
                 value-key="value"
                 size="sm"
                 class="composer-model-select"
                 :disabled="!modelOptions.length"
-              />
-              <CfButton
-                tone="icon"
-                icon="i-lucide-pencil"
-                :tip="t('play.editParams')"
-                @click="configOpen = true"
-              />
+                :ui="{
+                  content: 'composer-model-menu min-w-64 w-max max-w-[min(22rem,92vw)]',
+                  itemLabel: 'whitespace-nowrap overflow-visible text-clip',
+                }"
+              >
+                <template #item-trailing>
+                  <span
+                    role="button"
+                    tabindex="0"
+                    class="composer-model-edit"
+                    :aria-label="t('play.editParams')"
+                    :title="t('play.editParams')"
+                    @pointerdown.prevent.stop
+                    @mousedown.prevent.stop
+                    @click.prevent.stop="openComposerParams"
+                    @keydown.enter.prevent.stop="openComposerParams"
+                    @keydown.space.prevent.stop="openComposerParams"
+                  >
+                    <UIcon name="i-lucide-pencil" class="size-3" />
+                  </span>
+                </template>
+              </USelect>
             </div>
             <input
               ref="imageInput"
@@ -473,6 +489,12 @@ const selectedAgentInfo = ref<Agent | null>(null)
 const promptVarDefs = ref<PromptVarDef[]>([])
 const promptVars = ref<Record<string, string>>({})
 const configOpen = ref(false)
+const composerModelOpen = ref(false)
+
+function openComposerParams() {
+  composerModelOpen.value = false
+  configOpen.value = true
+}
 const historyOpen = ref(false)
 const SIDEBAR_KEY = 'cf-play-sidebar-collapsed'
 const sidebarCollapsed = ref(false)
@@ -2025,22 +2047,48 @@ watch(sidebarCollapsed, (collapsed) => {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  max-width: min(260px, 52vw);
+  max-width: min(320px, 70vw);
 }
 
-.composer-model-select {
+.composer-model :deep(.composer-model-select) {
   min-width: 0;
   max-width: 100%;
 }
 
-.composer-model-select :deep(button) {
-  max-width: 100%;
+.composer-model-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  color: var(--ui-text-muted, currentColor);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.composer-model-edit:hover {
+  background: color-mix(in oklab, var(--ui-bg-elevated, #f4f4f5) 80%, transparent);
+  color: var(--ui-text-highlighted, currentColor);
+}
+
+:global(.composer-model-menu [data-slot='item']:hover .composer-model-edit),
+:global(.composer-model-menu .composer-model-edit:focus-visible) {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .composer-model-select :deep([data-slot='value']),
 .composer-model-select :deep([data-slot='placeholder']) {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:global(.composer-model-menu [data-slot='itemLabel']) {
+  overflow: visible;
+  text-overflow: unset;
   white-space: nowrap;
 }
 
