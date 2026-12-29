@@ -154,6 +154,16 @@ export const useAgents = () => {
     }
   }
 
+  const duplicate = async (id: string): Promise<{ data?: Agent; error?: string }> => {
+    try {
+      const res = await api.post<Agent>(`/api/v1/agents/${encodeURIComponent(id)}/duplicate`, {})
+      if (res.error) return { error: res.error }
+      return { data: res.data }
+    } catch (err: any) {
+      return { error: err.message || '复制智能体失败' }
+    }
+  }
+
   const download = async (agent: Agent): Promise<{ error?: string }> => {
     const name = `${agent.name || agent.id}.cfagent.zip`
     return downloadAuthedFile(`/api/v1/agents/${encodeURIComponent(agent.id)}/download`, name)
@@ -181,5 +191,6 @@ export const useAgents = () => {
     rollbackVersion,
     download,
     importFile,
+    duplicate,
   }
 }

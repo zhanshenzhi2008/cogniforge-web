@@ -103,6 +103,14 @@
             @click="downloadAgent(agent)"
           />
           <CfButton
+            v-if="hasPermission(PERM.agentCreate)"
+            tone="icon"
+            icon="i-lucide-copy"
+            :tip="t('agents.clone')"
+            :loading="cloningId === agent.id"
+            @click="handleClone(agent)"
+          />
+          <CfButton
             tone="icon"
             icon="i-lucide-message-square"
             :tip="t('agents.chat')"
@@ -171,6 +179,14 @@
                     @click="downloadAgent(agent)"
                   />
                   <CfButton
+                    v-if="hasPermission(PERM.agentCreate)"
+                    tone="icon"
+                    icon="i-lucide-copy"
+                    :tip="t('agents.clone')"
+                    :loading="cloningId === agent.id"
+                    @click="handleClone(agent)"
+                  />
+                  <CfButton
                     tone="icon"
                     icon="i-lucide-message-square"
                     :tip="t('agents.chat')"
@@ -231,7 +247,7 @@ const router = useRouter()
 const toast = useToast()
 const { t, d } = useLocale()
 const { hasPermission, PERM } = usePermission()
-const { list, remove, download, importFile } = useAgents()
+const { list, remove, download, importFile, duplicate } = useAgents()
 
 const loading = ref(false)
 const agents = ref<Agent[]>([])
@@ -242,6 +258,7 @@ const deleteVisible = ref(false)
 const deletingLoading = ref(false)
 const deleting = ref<Agent | null>(null)
 const downloadingId = ref('')
+const cloningId = ref('')
 const importVisible = ref(false)
 const importing = ref(false)
 const importError = ref('')
@@ -284,6 +301,22 @@ function goEdit(agent: Agent) {
 
 function handleChat(agent: Agent) {
   router.push(`/playground?agent=${agent.id}`)
+}
+
+async function handleClone(agent: Agent) {
+  if (cloningId.value) return
+  cloningId.value = agent.id
+  try {
+    const res = await duplicate(agent.id)
+    if (res.error || !res.data) {
+      toast.add({ title: res.error || t('agents.cloneFail'), color: 'error' })
+      return
+    }
+    toast.add({ title: t('agents.cloneOk', { name: res.data.name }), color: 'success' })
+    await fetchAgents()
+  } finally {
+    cloningId.value = ''
+  }
 }
 
 async function downloadAgent(agent: Agent) {

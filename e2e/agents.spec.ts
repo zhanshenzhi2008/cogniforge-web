@@ -46,6 +46,20 @@ async function mockAgentsAPI(page: Page) {
       return
     }
 
+    if (method === 'POST' && path.endsWith('/duplicate')) {
+      items.push({
+        ...agent,
+        id: 'a-clone',
+        name: '客服助手 (副本)',
+      })
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(ok(items[items.length - 1])),
+      })
+      return
+    }
+
     if (method === 'POST' && path.endsWith('/api/v1/agents/import')) {
       items.push({
         ...agent,
@@ -84,6 +98,9 @@ test('agents page can download and import a pack', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '智能体' })).toBeVisible()
   await expect(page.getByText('客服助手')).toBeVisible()
   await expect(page.getByRole('button', { name: '下载' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '复制' })).toBeVisible()
+  await page.getByRole('button', { name: '复制' }).click()
+  await expect(page.locator('.cf-resource-card__name', { hasText: '客服助手 (副本)' })).toBeVisible()
   await page.getByRole('button', { name: '导入' }).click()
   await expect(page.getByText('包里不含知识库文件和密钥')).toBeVisible()
   const input = page.locator('input[type="file"]')
