@@ -7,6 +7,14 @@
       </div>
       <div class="header-actions">
         <CfViewModeToggle v-model="viewMode" storage-key="cf-agents-view" />
+        <CfButton
+          v-if="hasPermission(PERM.agentCreate)"
+          tone="secondary"
+          icon="i-lucide-upload"
+          @click="openImport"
+        >
+          {{ t('agents.import') }}
+        </CfButton>
         <CfButton v-if="hasPermission(PERM.agentCreate)" tone="primary" icon="i-lucide-plus" @click="goCreate">
           {{ t('agents.new') }}
         </CfButton>
@@ -43,6 +51,9 @@
     <div v-else-if="agents.length === 0" class="cf-panel">
       <CfEmptyState :icon="CF_ICONS.agent" :message="t('agents.empty')">
         <template #action>
+          <CfButton v-if="hasPermission(PERM.agentCreate)" tone="secondary" icon="i-lucide-upload" @click="openImport">
+            {{ t('agents.import') }}
+          </CfButton>
           <CfButton v-if="hasPermission(PERM.agentCreate)" tone="primary" icon="i-lucide-plus" @click="goCreate">
             {{ t('agents.new') }}
           </CfButton>
@@ -83,6 +94,13 @@
             icon="i-lucide-pencil"
             :tip="t('common.edit')"
             @click="goEdit(agent)"
+          />
+          <CfButton
+            tone="icon"
+            icon="i-lucide-download"
+            :tip="t('common.download')"
+            :loading="downloadingId === agent.id"
+            @click="downloadAgent(agent)"
           />
           <CfButton
             tone="icon"
@@ -147,6 +165,13 @@
                   />
                   <CfButton
                     tone="icon"
+                    icon="i-lucide-download"
+                    :tip="t('common.download')"
+                    :loading="downloadingId === agent.id"
+                    @click="downloadAgent(agent)"
+                  />
+                  <CfButton
+                    tone="icon"
                     icon="i-lucide-message-square"
                     :tip="t('agents.chat')"
                     @click="handleChat(agent)"
@@ -171,6 +196,25 @@
       :loading="deletingLoading"
       @confirm="confirmDelete"
     />
+
+    <CfModal v-model:open="importVisible" :title="t('agents.importTitle')" :description="t('agents.importDesc')">
+      <template #body>
+        <div class="modal-body">
+          <input
+            class="file-input"
+            type="file"
+            accept=".zip,.cfagent.zip"
+            @change="onFileChange"
+          >
+          <p v-if="pickedName" class="cf-muted">{{ pickedName }}</p>
+          <p v-if="importError" class="import-error">{{ importError }}</p>
+          <div class="modal-actions">
+            <CfButton tone="secondary" @click="importVisible = false">{{ t('common.cancel') }}</CfButton>
+            <CfButton tone="primary" :loading="importing" @click="doImport">{{ t('agents.import') }}</CfButton>
+          </div>
+        </div>
+      </template>
+    </CfModal>
   </div>
 </template>
 
@@ -187,7 +231,7 @@ const router = useRouter()
 const toast = useToast()
 const { t, d } = useLocale()
 const { hasPermission, PERM } = usePermission()
-const { list, remove } = useAgents()
+const { list, remove, download, importFile } = useAgents()
 
 const loading = ref(false)
 const agents = ref<Agent[]>([])
@@ -197,6 +241,12 @@ const statusFilter = ref<'all' | 'active' | 'disabled'>('all')
 const deleteVisible = ref(false)
 const deletingLoading = ref(false)
 const deleting = ref<Agent | null>(null)
+const downloadingId = ref('')
+const importVisible = ref(false)
+const importing = ref(false)
+const importError = ref('')
+const picked = ref<File | null>(null)
+const pickedName = computed(() => picked.value?.name || '')
 
 const statusFilterOptions = computed(() => [
   { label: t('agents.filterAll'), value: 'all' },
@@ -234,6 +284,54 @@ function goEdit(agent: Agent) {
 
 function handleChat(agent: Agent) {
   router.push(`/playground?agent=${agent.id}`)
+}
+
+async function downloadAgent(agent: Agent) {
+  if (downloadingId.value) return
+  downloadingId.value = agent.id
+  const res = await download(agent)
+  downloadingId.value = ''
+  if (res.error) {
+    toast.add({ title: res.error || t('common.downloadFail'), color: 'error' })
+    return
+  }
+  toast.add({ title: t('common.downloadOk'), color: 'success' })
+}
+
+function openImport() {
+  picked.value = null
+  importError.value = ''
+  importVisible.value = true
+}
+
+function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  picked.value = input.files?.[0] || null
+  importError.value = ''
+}
+
+async function doImport() {
+  if (!picked.value) {
+    importError.value = t('agents.needFile')
+    return
+  }
+  importing.value = true
+  importError.value = ''
+  const res = await importFile(picked.value)
+  importing.value = false
+  if (res.error || !res.data?.agent) {
+    importError.value = res.error || t('agents.importFail')
+    return
+  }
+  importVisible.value = false
+  const warnings = res.data.warnings || []
+  if (warnings.length) {
+    sessionStorage.setItem('cf-agent-import-warnings', JSON.stringify(warnings))
+    toast.add({ title: t('agents.importWarn'), color: 'warning' })
+  } else {
+    toast.add({ title: t('agents.importOk'), color: 'success' })
+  }
+  await navigateTo(`/agents/${encodeURIComponent(res.data.agent.id)}`)
 }
 
 function askDelete(agent: Agent) {
@@ -286,6 +384,15 @@ onMounted(() => {
   gap: 8px;
   flex-shrink: 0;
 }
+:deep(.cf-empty__action) {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.modal-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.file-input { font: inherit; }
+.import-error { margin: 0; color: var(--ui-error, #dc2626); font-size: 13px; }
 
 .list-toolbar {
   display: flex;

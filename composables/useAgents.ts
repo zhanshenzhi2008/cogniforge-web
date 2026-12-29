@@ -3,6 +3,7 @@
  */
 
 import { useApi } from './useApi'
+import { downloadAuthedFile } from '../utils/downloadFile'
 
 export interface Agent {
   id: string
@@ -54,6 +55,11 @@ export interface CreateAgentInput {
   /** classic | agentic */
   rag_mode?: string
   enable_code_sandbox?: boolean
+}
+
+export interface AgentImportResult {
+  agent: Agent
+  warnings?: string[]
 }
 
 export interface UpdateAgentInput {
@@ -148,6 +154,23 @@ export const useAgents = () => {
     }
   }
 
+  const download = async (agent: Agent): Promise<{ error?: string }> => {
+    const name = `${agent.name || agent.id}.cfagent.zip`
+    return downloadAuthedFile(`/api/v1/agents/${encodeURIComponent(agent.id)}/download`, name)
+  }
+
+  const importFile = async (file: File): Promise<{ data?: AgentImportResult; error?: string }> => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await api.upload<AgentImportResult>('/api/v1/agents/import', formData)
+      if (res.error) return { error: res.error }
+      return { data: res.data }
+    } catch (err: any) {
+      return { error: err.message || '导入智能体失败' }
+    }
+  }
+
   return {
     list,
     get,
@@ -156,5 +179,7 @@ export const useAgents = () => {
     remove,
     listVersions,
     rollbackVersion,
+    download,
+    importFile,
   }
 }
