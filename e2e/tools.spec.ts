@@ -2,6 +2,32 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { mockBackend, ok, seedLoggedIn } from './helpers'
 
 async function mockToolsAPI(page: Page) {
+  const items = [
+    {
+      id: 'fetch',
+      user_id: '',
+      name: '网页抓取',
+      type: 'built-in',
+      enabled: true,
+      metadata: { description: '平台内置' },
+      tool_count: 1,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'mcp-feishu',
+      user_id: 'u-e2e',
+      name: '飞书文档',
+      type: 'http',
+      url: 'https://mcp.example.com',
+      enabled: true,
+      metadata: { description: '外部 MCP' },
+      tool_count: 2,
+      created_at: '',
+      updated_at: '',
+    },
+  ]
+
   await page.route(/\/api\/v1\/mcp\/servers/, async (route: Route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -48,31 +74,31 @@ async function mockToolsAPI(page: Page) {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(ok([
-          {
-            id: 'fetch',
-            user_id: '',
-            name: '网页抓取',
-            type: 'built-in',
-            enabled: true,
-            metadata: { description: '平台内置' },
-            tool_count: 1,
-            created_at: '',
-            updated_at: '',
-          },
-          {
-            id: 'mcp-feishu',
-            user_id: 'u-e2e',
-            name: '飞书文档',
-            type: 'http',
-            url: 'https://mcp.example.com',
-            enabled: true,
-            metadata: { description: '外部 MCP' },
-            tool_count: 2,
-            created_at: '',
-            updated_at: '',
-          },
-        ])),
+        body: JSON.stringify(ok(items)),
+      })
+      return
+    }
+
+    if (method === 'POST' && path.endsWith('/api/v1/mcp/servers/import')) {
+      items.push({
+        id: 'mcp-imported',
+        user_id: 'u-e2e',
+        name: '飞书文档 (导入)',
+        type: 'http',
+        url: 'https://mcp.example.com',
+        enabled: true,
+        metadata: { description: '外部 MCP' },
+        tool_count: 0,
+        created_at: '',
+        updated_at: '',
+      })
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(ok({
+          server: items[items.length - 1],
+          warnings: ['MCP「飞书文档 (导入)」已导入，请到工具页重新填写密钥'],
+        })),
       })
       return
     }
@@ -118,6 +144,7 @@ test.describe('tools page', () => {
     await expect(page.getByText('网页抓取', { exact: true })).toBeVisible()
     await expect(page.getByText('飞书文档')).toBeVisible()
     await expect(page.getByRole('button', { name: '下载' }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: '导入' })).toBeVisible()
 
     await page.getByRole('button', { name: '配置', exact: true }).click()
     await expect(page.getByRole('menuitem', { name: '工具' })).toBeVisible()
@@ -128,6 +155,29 @@ test.describe('tools page', () => {
     await page.goto('/mcp')
     await expect(page).toHaveURL(/\/tools$/)
     await expect(page.getByRole('heading', { name: '工具', exact: true })).toBeVisible()
+  })
+
+  test('import button opens MCP JSON import form', async ({ page }) => {
+    await page.goto('/tools')
+    await page.getByRole('button', { name: '导入' }).click()
+    await expect(page.getByText('上传工具页下载的 JSON')).toBeVisible()
+    const input = page.locator('input[type="file"]')
+    await expect(input).toHaveAttribute('accept', '.json,application/json')
+    await input.setInputFiles({
+      name: 'feishu.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({
+        name: '飞书文档',
+        type: 'http',
+        url: 'https://mcp.example.com',
+        enabled: true,
+        auth_header_required: true,
+      })),
+    })
+    await page.getByRole('button', { name: '导入' }).nth(1).click()
+    await expect(page.getByText('请到工具页重新填写密钥')).toBeVisible()
+    await page.getByRole('button', { name: '取消' }).click()
+    await expect(page.getByText('飞书文档 (导入)')).toBeVisible()
   })
 
   test('add button opens MCP connection form', async ({ page }) => {

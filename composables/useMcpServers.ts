@@ -28,6 +28,11 @@ export interface McpTool {
   server_type?: string
 }
 
+export interface McpImportResult {
+  server: McpServer
+  warnings?: string[]
+}
+
 export const useMcpServers = () => {
   const api = useApi()
 
@@ -110,6 +115,18 @@ export const useMcpServers = () => {
     return downloadAuthedFile(`/api/v1/mcp/servers/${encodeURIComponent(item.id)}/download`, name)
   }
 
+  const importFile = async (file: File): Promise<{ data?: McpImportResult; error?: string }> => {
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await api.upload<McpImportResult>('/api/v1/mcp/servers/import', formData)
+      if (res.error) return { error: res.error }
+      return { data: res.data }
+    } catch (err: any) {
+      return { error: err.message || '导入 MCP 失败' }
+    }
+  }
+
   return {
     list,
     getOne,
@@ -119,5 +136,6 @@ export const useMcpServers = () => {
     update,
     remove,
     download,
+    importFile,
   }
 }

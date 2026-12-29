@@ -7,6 +7,14 @@
       </div>
       <div class="header-actions">
         <CfViewModeToggle v-model="viewMode" storage-key="cf-tools-view" />
+        <CfButton
+          v-if="hasPermission(PERM.toolEdit)"
+          tone="secondary"
+          icon="i-lucide-upload"
+          @click="openImport"
+        >
+          {{ t('tools.import') }}
+        </CfButton>
         <CfButton v-if="hasPermission(PERM.toolEdit)" tone="primary" icon="i-lucide-plus" @click="handleCreate">
           {{ t('tools.new') }}
         </CfButton>
@@ -401,6 +409,28 @@
     />
 
     <CfFetchEngineModal v-model:open="fetchConfigOpen" />
+
+    <CfModal v-model:open="importVisible" :title="t('tools.importTitle')" :description="t('tools.importDesc')">
+      <template #body>
+        <div class="modal-body">
+          <input
+            class="file-input"
+            type="file"
+            accept=".json,application/json"
+            @change="onFileChange"
+          >
+          <p v-if="pickedName" class="cf-muted">{{ pickedName }}</p>
+          <p v-if="importError" class="import-error">{{ importError }}</p>
+          <ul v-if="importNotes.length" class="note-list">
+            <li v-for="note in importNotes" :key="note">{{ note }}</li>
+          </ul>
+          <div class="modal-actions">
+            <CfButton tone="secondary" @click="importVisible = false">{{ t('common.cancel') }}</CfButton>
+            <CfButton tone="primary" :loading="importing" @click="doImport">{{ t('tools.import') }}</CfButton>
+          </div>
+        </div>
+      </template>
+    </CfModal>
   </div>
 </template>
 
@@ -414,7 +444,7 @@ definePageMeta({ layout: 'default' })
 const toast = useToast()
 const { t } = useLocale()
 const { hasPermission, PERM } = usePermission()
-const { list, listTools, refreshTools, create, update, remove, download } = useMcpServers()
+const { list, listTools, refreshTools, create, update, remove, download, importFile } = useMcpServers()
 const { list: listProviders } = useProviders()
 
 type FilterId = 'all' | 'built-in' | 'http'
@@ -427,6 +457,12 @@ const query = ref('')
 const viewMode = ref<ViewMode>('card')
 const togglingId = ref('')
 const downloadingId = ref('')
+const importVisible = ref(false)
+const importing = ref(false)
+const importError = ref('')
+const importNotes = ref<string[]>([])
+const picked = ref<File | null>(null)
+const pickedName = computed(() => picked.value?.name || '')
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const editingId = ref('')
@@ -547,6 +583,45 @@ const fetchServers = async () => {
 
 const openFetchConfig = () => {
   fetchConfigOpen.value = true
+}
+
+const openImport = () => {
+  picked.value = null
+  importError.value = ''
+  importNotes.value = []
+  importVisible.value = true
+}
+
+const onFileChange = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  picked.value = input.files?.[0] || null
+  importError.value = ''
+  importNotes.value = []
+}
+
+const doImport = async () => {
+  if (!picked.value) {
+    importError.value = t('tools.needFile')
+    return
+  }
+  importing.value = true
+  importError.value = ''
+  importNotes.value = []
+  const res = await importFile(picked.value)
+  importing.value = false
+  if (res.error || !res.data?.server) {
+    importError.value = res.error || t('tools.importFail')
+    return
+  }
+  const warnings = res.data.warnings || []
+  await fetchServers()
+  if (warnings.length) {
+    importNotes.value = warnings
+    toast.add({ title: t('tools.importWarn'), color: 'warning' })
+    return
+  }
+  importVisible.value = false
+  toast.add({ title: t('tools.importOk', { name: res.data.server.name }), color: 'success' })
 }
 
 const downloadServer = async (srv: McpServer) => {
@@ -721,6 +796,12 @@ onMounted(() => { fetchServers() })
   align-items: center;
   gap: 10px;
 }
+
+.modal-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.file-input { font: inherit; }
+.import-error { margin: 0; color: var(--ui-error, #dc2626); font-size: 13px; }
+.note-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--cf-ink-soft); }
 
 .list-toolbar {
   display: flex;
