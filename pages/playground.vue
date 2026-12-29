@@ -23,7 +23,7 @@
               @click="toggleDesktopHistory"
             />
             <CfButton
-              v-if="selectedAgentInfo"
+              v-if="showStudioBack"
               class="studio-back"
               tone="secondary"
               icon="i-lucide-arrow-left"
@@ -261,8 +261,20 @@
           </template>
 
           <template #composer-actions>
-            <div class="composer-model">
+            <div class="composer-picks">
               <USelect
+                v-model="composerKind"
+                :items="composerKindOptions"
+                value-key="value"
+                size="sm"
+                class="composer-kind-select"
+                :ui="{
+                  content: 'composer-kind-menu min-w-36',
+                }"
+                @update:model-value="onComposerKindChange"
+              />
+              <USelect
+                v-if="composerKind === 'ask'"
                 v-model="selectedModel"
                 v-model:open="composerModelOpen"
                 :items="modelOptions"
@@ -276,6 +288,43 @@
                   itemLabel: 'whitespace-nowrap overflow-visible text-clip',
                 }"
               >
+                <template #item-trailing>
+                  <span
+                    role="button"
+                    tabindex="0"
+                    class="composer-model-edit"
+                    :aria-label="t('play.editParams')"
+                    :title="t('play.editParams')"
+                    @pointerdown.prevent.stop
+                    @mousedown.prevent.stop
+                    @click.prevent.stop="openComposerParams"
+                    @keydown.enter.prevent.stop="openComposerParams"
+                    @keydown.space.prevent.stop="openComposerParams"
+                  >
+                    <UIcon name="i-lucide-pencil" class="size-3" />
+                  </span>
+                </template>
+              </USelect>
+              <USelect
+                v-else
+                :model-value="composerAgentValue"
+                v-model:open="composerAgentOpen"
+                :items="composerAgentOptions"
+                :placeholder="t('play.pickAgent')"
+                value-key="value"
+                size="sm"
+                class="composer-agent-select"
+                :disabled="!composerAgentOptions.length"
+                :title="selectedAgentInfo?.name || t('play.pickAgent')"
+                :ui="{
+                  content: 'composer-model-menu min-w-64 w-max max-w-[min(22rem,92vw)]',
+                  itemLabel: 'whitespace-nowrap overflow-visible text-clip',
+                }"
+                @update:model-value="onComposerAgentPick"
+              >
+                <template #default>
+                  {{ composerAgentClosedLabel }}
+                </template>
                 <template #item-trailing>
                   <span
                     role="button"
@@ -485,15 +534,57 @@ const agents = ref<Agent[]>([])
 const NONE_AGENT = '__none__'
 const selectedAgent = ref(NONE_AGENT)
 const selectedAgentInfo = ref<Agent | null>(null)
+const AGENT_NAME_MAX = 8
+type ComposerKind = 'ask' | 'agent'
+const composerKind = ref<ComposerKind>('ask')
 /** 绑定 Prompt 的变量定义（17.14） */
 const promptVarDefs = ref<PromptVarDef[]>([])
 const promptVars = ref<Record<string, string>>({})
 const configOpen = ref(false)
 const composerModelOpen = ref(false)
+const composerAgentOpen = ref(false)
 
 function openComposerParams() {
   composerModelOpen.value = false
+  composerAgentOpen.value = false
   configOpen.value = true
+}
+
+function clipAgentName(name: string) {
+  const chars = Array.from(name.trim())
+  return chars.length > AGENT_NAME_MAX ? chars.slice(0, AGENT_NAME_MAX).join('') : chars.join('')
+}
+
+const composerKindOptions = computed(() => [
+  { label: t('play.modeAsk'), value: 'ask', icon: 'i-lucide-message-circle' },
+  { label: t('play.modeAgent'), value: 'agent', icon: CF_ICONS.agent },
+])
+
+const composerAgentOptions = computed(() =>
+  agents.value.map(a => ({ label: a.name, value: a.id })),
+)
+
+const composerAgentValue = computed(() =>
+  selectedAgent.value === NONE_AGENT ? undefined : selectedAgent.value,
+)
+
+const composerAgentClosedLabel = computed(() => {
+  const name = selectedAgentInfo.value?.name?.trim()
+  if (!name) return t('play.pickAgent')
+  return clipAgentName(name)
+})
+
+async function onComposerKindChange(kind: string) {
+  const next: ComposerKind = kind === 'agent' ? 'agent' : 'ask'
+  composerKind.value = next
+  if (next === 'ask') {
+    await handleAgentChange(NONE_AGENT)
+  }
+}
+
+async function onComposerAgentPick(agentId: string | undefined) {
+  composerKind.value = 'agent'
+  await handleAgentChange(agentId)
 }
 const historyOpen = ref(false)
 const SIDEBAR_KEY = 'cf-play-sidebar-collapsed'
@@ -559,6 +650,13 @@ const composerHint = computed(() => {
   if (streaming.value) return `${t('play.queueAdd')} · ${t('play.hint')}`
   return t('play.hint')
 })
+
+const fromStudio = computed(() => {
+  const agentId = route.query.agent
+  return typeof agentId === 'string' && agentId.length > 0
+})
+
+const showStudioBack = computed(() => fromStudio.value && !!selectedAgentInfo.value)
 
 const goBackToAgentStudio = () => {
   const id = selectedAgentInfo.value?.id
@@ -886,9 +984,11 @@ const handleAgentChange = async (agentId: string | undefined | null) => {
   if (id === NONE_AGENT) {
     selectedAgentInfo.value = null
     clearPromptVars()
-    selectedModel.value = models.value[0]?.id || ''
+    selectedModel.value = models.value[0]?.id || selectedModel.value
+    composerKind.value = 'ask'
     return
   }
+  composerKind.value = 'agent'
   const res = await getAgent(id)
   if (res.error) {
     notifyError(res.error)
@@ -1273,6 +1373,10 @@ const sendMessage = async () => {
   ) return
   if (attachmentsUploading.value) {
     notifyError(t('play.docWaitUpload'))
+    return
+  }
+  if (composerKind.value === 'agent' && selectedAgent.value === NONE_AGENT) {
+    notifyError(t('play.needAgent'))
     return
   }
 
@@ -2042,17 +2146,29 @@ watch(sidebarCollapsed, (collapsed) => {
   min-width: 0;
 }
 
-.composer-model {
+.composer-picks {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   min-width: 0;
-  max-width: min(320px, 70vw);
+  max-width: min(420px, 78vw);
 }
 
-.composer-model :deep(.composer-model-select) {
+.composer-picks :deep(.composer-kind-select),
+.composer-picks :deep(.composer-model-select),
+.composer-picks :deep(.composer-agent-select) {
   min-width: 0;
   max-width: 100%;
+}
+
+.composer-picks :deep(.composer-kind-select) {
+  flex: 0 0 auto;
+}
+
+.composer-agent-select :deep([data-slot='value']),
+.composer-agent-select :deep([data-slot='placeholder']) {
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .composer-model-edit {
@@ -2073,10 +2189,32 @@ watch(sidebarCollapsed, (collapsed) => {
   color: var(--ui-text-highlighted, currentColor);
 }
 
+:global(.composer-model-menu [data-slot='itemTrailing']) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+:global(.composer-model-menu .composer-model-edit) {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
 :global(.composer-model-menu [data-slot='item']:hover .composer-model-edit),
 :global(.composer-model-menu .composer-model-edit:focus-visible) {
   opacity: 1;
   pointer-events: auto;
+}
+
+:global(.composer-model-menu [data-slot='item']:hover [data-slot='itemTrailingIcon']),
+:global(.composer-model-menu [data-slot='item']:has(.composer-model-edit:focus-visible) [data-slot='itemTrailingIcon']) {
+  opacity: 0;
+  visibility: hidden;
 }
 
 .composer-model-select :deep([data-slot='value']),

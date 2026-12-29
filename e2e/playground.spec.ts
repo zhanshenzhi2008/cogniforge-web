@@ -340,10 +340,12 @@ test.describe('playground composer model', () => {
 
     await expect(page.getByRole('button', { name: '参数', exact: true })).toHaveCount(0)
 
+    await expect(page.locator('.composer-kind-select')).toContainText('Ask')
     const model = page.locator('.composer-model-select')
     const image = page.getByRole('button', { name: '添加图片' })
     await expect(model).toBeVisible()
     await expect(model).toContainText('deepseek-chat')
+    await expect(page.locator('.composer-agent-select')).toHaveCount(0)
     await expect(page.locator('.composer-model-select .composer-model-edit')).toHaveCount(0)
     await expect(image).toBeVisible()
 
@@ -366,14 +368,143 @@ test.describe('playground composer model', () => {
 
     await selected.hover()
     await expect(itemEdit).toHaveCSS('opacity', '1')
+    await expect(check).toHaveCSS('visibility', 'hidden')
     const itemEditBox = await itemEdit.boundingBox()
-    const checkBox = await check.boundingBox()
-    expect(itemEditBox && checkBox).toBeTruthy()
-    expect(itemEditBox!.x).toBeLessThan(checkBox!.x)
+    expect(itemEditBox).toBeTruthy()
     expect(itemEditBox!.width).toBeLessThan(16)
 
     await itemEdit.click()
     await expect(page.getByRole('heading', { name: '对话参数' })).toBeVisible()
+  })
+})
+
+const e2eAgent = {
+  id: 'a-web',
+  user_id: 'u-e2e',
+  name: '网络搜索',
+  description: '',
+  model: 'deepseek-chat',
+  system_prompt: '',
+  tools: [],
+  memory_type: 'none',
+  memory_turns: 0,
+  input_filter: false,
+  output_filter: false,
+  status: 'active',
+  metadata: {},
+  created_at: '2026-12-29T00:00:00Z',
+  updated_at: '2026-12-29T00:00:00Z',
+}
+
+async function mockPlaygroundAgent(page: Page) {
+  await page.route(/\/api\/v1\/agents(\?|$)/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 2000, message: '成功', data: [e2eAgent] }),
+    })
+  })
+  await page.route(/\/api\/v1\/agents\/a-web$/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ code: 2000, message: '成功', data: e2eAgent }),
+    })
+  })
+}
+
+test.describe('playground studio back', () => {
+  test('picking an agent in params does not show back to studio', async ({ page }) => {
+    await seedLoggedIn(page)
+    await mockBackend(page, { quota: 'ok' })
+    await mockPlaygroundAgent(page)
+    await page.goto('/playground')
+    await expect(page.getByText('AI 对话')).toBeVisible()
+    await expect(page.getByRole('button', { name: '返回工作室' })).toHaveCount(0)
+
+    const model = page.locator('.composer-model-select')
+    await model.click()
+    const selected = page.getByRole('option', { name: 'deepseek-chat' })
+    await selected.hover()
+    await selected.locator('.composer-model-edit').click()
+    await expect(page.getByRole('heading', { name: '对话参数' })).toBeVisible()
+
+    await page.getByRole('combobox').filter({ hasText: '不选择 Agent' }).click()
+    await page.getByRole('option', { name: '网络搜索' }).click()
+    await expect(page.locator('.agent-chip')).toContainText('网络搜索')
+    await expect(page.locator('.composer-kind-select')).toContainText('Agent')
+    await expect(page.getByRole('button', { name: '返回工作室' })).toHaveCount(0)
+  })
+
+  test('opening playground from studio shows back to studio', async ({ page }) => {
+    await seedLoggedIn(page)
+    await mockBackend(page, { quota: 'ok' })
+    await mockPlaygroundAgent(page)
+    await page.goto('/playground?agent=a-web')
+    await expect(page.locator('.agent-chip')).toContainText('网络搜索')
+    await expect(page.locator('.composer-kind-select')).toContainText('Agent')
+    await expect(page.locator('.composer-agent-select')).toContainText('网络搜索')
+    await expect(page.getByRole('button', { name: '返回工作室' })).toBeVisible()
+  })
+})
+
+test.describe('playground ask agent composer', () => {
+  test('Ask is default; Agent switches the second picker to agents', async ({ page }) => {
+    await seedLoggedIn(page)
+    await mockBackend(page, { quota: 'ok' })
+    await mockPlaygroundAgent(page)
+    await page.goto('/playground')
+    await expect(page.locator('.composer-kind-select')).toContainText('Ask')
+    await expect(page.locator('.composer-model-select')).toContainText('deepseek-chat')
+
+    await page.locator('.composer-kind-select').click()
+    await page.getByRole('option', { name: 'Agent' }).click()
+    await expect(page.locator('.composer-kind-select')).toContainText('Agent')
+    await expect(page.locator('.composer-model-select')).toHaveCount(0)
+    await expect(page.locator('.composer-agent-select')).toBeVisible()
+
+    await page.locator('.composer-agent-select').click()
+    const agentOption = page.getByRole('option', { name: '网络搜索' })
+    await expect(agentOption).toBeVisible()
+    await agentOption.hover()
+    await agentOption.locator('.composer-model-edit').click()
+    await expect(page.getByRole('heading', { name: '对话参数' })).toBeVisible()
+  })
+
+  test('closed agent name shows at most 8 characters', async ({ page }) => {
+    await seedLoggedIn(page)
+    await mockBackend(page, { quota: 'ok' })
+    const longAgent = { ...e2eAgent, id: 'a-long', name: '一二三四五六七八九十' }
+    await page.route(/\/api\/v1\/agents(\?|$)/, async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 2000, message: '成功', data: [longAgent] }),
+      })
+    })
+    await page.route(/\/api\/v1\/agents\/a-long$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 2000, message: '成功', data: longAgent }),
+      })
+    })
+    await page.goto('/playground')
+    await page.locator('.composer-kind-select').click()
+    await page.getByRole('option', { name: 'Agent' }).click()
+    await page.locator('.composer-agent-select').click()
+    await expect(page.getByRole('option', { name: '一二三四五六七八九十' })).toBeVisible()
+    await page.getByRole('option', { name: '一二三四五六七八九十' }).click()
+    await expect(page.locator('.composer-agent-select')).toContainText('一二三四五六七八')
+    await expect(page.locator('.composer-agent-select')).not.toContainText('九十')
   })
 })
 
