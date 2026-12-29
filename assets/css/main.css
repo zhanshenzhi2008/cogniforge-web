@@ -47,6 +47,10 @@ html[data-theme="aurora"] {
   --ui-border: color-mix(in oklab, var(--cf-ink) 12%, transparent);
   --ui-border-muted: color-mix(in oklab, var(--cf-ink) 10%, transparent);
   --ui-border-accented: color-mix(in oklab, var(--cf-ink) 18%, transparent);
+  --cf-code-bg: #161b22;
+  --cf-code-fg: #e6edf3;
+  --cf-code-muted: #8b9bb0;
+  --cf-code-method: #7ee0c8;
   color-scheme: light;
 }
 
@@ -99,6 +103,10 @@ html[data-theme="inknight"] {
   --ui-border-muted: rgb(232 238 245 / 0.1);
   --ui-border-accented: rgb(232 238 245 / 0.18);
   --ui-border-inverted: #e8eef5;
+  --cf-code-bg: #070b10;
+  --cf-code-fg: #e8eef5;
+  --cf-code-muted: #9aa7b5;
+  --cf-code-method: #7af0d8;
   color-scheme: dark;
 }
 
@@ -137,6 +145,10 @@ html[data-theme="citrus"] {
   --ui-border: color-mix(in oklab, var(--cf-ink) 12%, transparent);
   --ui-border-muted: color-mix(in oklab, var(--cf-ink) 10%, transparent);
   --ui-border-accented: color-mix(in oklab, var(--cf-ink) 18%, transparent);
+  --cf-code-bg: #14201a;
+  --cf-code-fg: #e8f5ee;
+  --cf-code-muted: #8aa394;
+  --cf-code-method: #7ddea8;
   color-scheme: light;
 }
 
@@ -174,6 +186,10 @@ html[data-theme="glass"] {
   --ui-border: color-mix(in oklab, var(--cf-ink) 12%, transparent);
   --ui-border-muted: color-mix(in oklab, var(--cf-ink) 10%, transparent);
   --ui-border-accented: color-mix(in oklab, var(--cf-ink) 18%, transparent);
+  --cf-code-bg: #161b22;
+  --cf-code-fg: #e6edf3;
+  --cf-code-muted: #8b9bb0;
+  --cf-code-method: #7ee0c8;
   color-scheme: light;
 }
 
@@ -323,6 +339,18 @@ a {
   -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .cf-panel {

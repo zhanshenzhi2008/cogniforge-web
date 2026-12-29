@@ -4,6 +4,12 @@
 
 import { useApi } from './useApi'
 
+export interface ProviderModelRow {
+  model_id: string
+  enabled: boolean
+  capabilities: string[]
+}
+
 export interface AIProvider {
   id: string
   name: string
@@ -11,6 +17,7 @@ export interface AIProvider {
   base_url: string
   default_model: string
   chat_models?: string[]
+  models?: ProviderModelRow[]
   embedding_model: string
   rerank_model: string
   vision_model?: string
@@ -49,6 +56,7 @@ export interface CreateProviderInput {
   api_key: string
   default_model?: string
   chat_models?: string[]
+  models?: ProviderModelRow[]
   embedding_model?: string
   rerank_model?: string
   vision_model?: string
@@ -67,6 +75,7 @@ export interface UpdateProviderInput {
   api_key?: string
   default_model?: string
   chat_models?: string[]
+  models?: ProviderModelRow[]
   embedding_model?: string
   rerank_model?: string
   vision_model?: string

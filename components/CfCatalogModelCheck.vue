@@ -8,7 +8,7 @@
       :items="items"
       :disabled="disabled"
       :placeholder="items.length ? '请选择模型' : emptyPh"
-      :empty-text="emptyPh"
+      :empty-text="emptyText"
       :search-empty="searchEmpty"
       :add-ph="addPh"
       :add-label="addLabel"
@@ -41,6 +41,7 @@ withDefaults(defineProps<{
   disabled?: boolean
   docUrl?: string
   emptyPh?: string
+  emptyText?: string
   addPh?: string
   addLabel?: string
   newLabel?: string
@@ -52,6 +53,7 @@ withDefaults(defineProps<{
   disabled: false,
   docUrl: '',
   emptyPh: '请添加模型',
+  emptyText: '暂无数据',
   addPh: '',
   addLabel: '',
   newLabel: '+新增',

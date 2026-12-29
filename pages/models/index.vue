@@ -609,6 +609,9 @@ function uniqueModelIds(ids: Array<string | undefined | null>) {
 }
 
 function providerChatModels(p: AIProvider) {
+  if (p.models?.length) {
+    return uniqueModelIds(p.models.filter(row => row.enabled && row.capabilities.includes('chat')).map(row => row.model_id))
+  }
   const stored = uniqueModelIds(p.chat_models || [])
   if (stored.length) return uniqueModelIds([p.default_model, ...stored])
   return uniqueModelIds([p.default_model])

@@ -1,19 +1,14 @@
 <template>
   <div class="cf-page">
     <CfBreadcrumb :items="crumbs" />
-    <div class="cf-page-header">
-      <div class="cf-page-heading">
-        <h1 class="cf-page-title">{{ t('models.editTitle') }}</h1>
-        <p class="cf-page-sub">{{ t('models.editDesc') }}</p>
-      </div>
-    </div>
+    <h1 class="sr-only">{{ t('models.editTitle') }}</h1>
 
     <CfLoadingState v-if="editor.loading" />
     <template v-else>
       <CfProviderForm :editor="editor" />
       <CfConfirmModal
         v-model:open="editor.catalogDeleteVisible"
-        :message="t('models.catalogDeleteConfirm', { name: editor.catalogDeleting?.label || editor.catalogDeleting?.value || '' })"
+        :message="t('models.rosterDeleteConfirm', { name: editor.catalogDeleting?.label || editor.catalogDeleting?.value || '' })"
         :loading="editor.catalogDeletingLoading"
         @confirm="editor.confirmCatalogDelete"
       />

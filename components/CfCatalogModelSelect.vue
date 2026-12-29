@@ -5,7 +5,7 @@
       :items="items"
       :disabled="disabled"
       :placeholder="items.length ? pickPh : emptyPh"
-      :empty-text="emptyPh"
+      :empty-text="emptyText"
       :search-empty="searchEmpty"
       :manage="manage"
       :create-item="manage"
@@ -42,6 +42,7 @@ withDefaults(defineProps<{
   docUrl?: string
   pickPh?: string
   emptyPh?: string
+  emptyText?: string
   addPh?: string
   addLabel?: string
   newLabel?: string
@@ -55,6 +56,7 @@ withDefaults(defineProps<{
   docUrl: '',
   pickPh: '请选择模型',
   emptyPh: '请添加模型',
+  emptyText: '暂无数据',
   addPh: '',
   addLabel: '',
   newLabel: '+新增',
